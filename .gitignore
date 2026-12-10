@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+*.jks
+*.keystore
+*.pem
+*.key
+*.dump
+*.dump.gpg
+android/local.properties
+.DS_Store
