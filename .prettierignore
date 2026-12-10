@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+.vitest
+pnpm-lock.yaml
+docs/
+.trae/
+AGENTS.md
+CLAUDE.md
+README.md

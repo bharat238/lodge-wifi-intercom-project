@@ -43,3 +43,32 @@ Tool behaviour changes often. In a new tool, first ask: "Which project rules did
 * One prompt, one feature, one pull request.
 * Another teammate reads the diff before merging.
 * Never paste real passwords, router credentials or guest data into any AI tool.
+
+## Run locally
+
+Prerequisites: Node.js 24 LTS, pnpm 11+, and Docker (with Compose v2).
+
+1. Copy `.env.example` to `.env` and fill in your local values:
+   ```bash
+   cp .env.example .env
+   ```
+2. Start PostgreSQL and wait until it is healthy:
+   ```bash
+   docker compose --env-file .env -f infra/docker-compose.yml up -d --wait
+   ```
+3. Install dependencies:
+   ```bash
+   pnpm install --frozen-lockfile
+   ```
+4. Run all apps in development mode (server on `:3000`, dashboard on `:5173`, guest on `:5174`):
+   ```bash
+   pnpm dev
+   ```
+5. Verify checks before pushing:
+   ```bash
+   pnpm lint
+   pnpm format:check
+   pnpm typecheck
+   pnpm test
+   pnpm build
+   ```
