@@ -1,6 +1,12 @@
 node_modules/
 dist/
+coverage/
+.vitest/
+.vite/
+*.tsbuildinfo
 .env
+.env.*
+!.env.example
 *.jks
 *.keystore
 *.pem
