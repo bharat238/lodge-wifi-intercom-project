@@ -3,6 +3,7 @@ dist
 coverage
 .vitest
 pnpm-lock.yaml
+apps/server/drizzle/
 docs/
 .trae/
 AGENTS.md
