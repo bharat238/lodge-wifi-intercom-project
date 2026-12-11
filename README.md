@@ -60,11 +60,16 @@ Prerequisites: Node.js 24 LTS, pnpm 11+, and Docker (with Compose v2).
    ```bash
    pnpm install --frozen-lockfile
    ```
-4. Run all apps in development mode (server on `:3000`, dashboard on `:5173`, guest on `:5174`):
+4. Apply database migrations and seed initial rooms:
+   ```bash
+   pnpm --filter @lodgelink/server db:migrate
+   pnpm --filter @lodgelink/server db:seed
+   ```
+5. Run all apps in development mode (server on `:3000`, dashboard on `:5173`, guest on `:5174`):
    ```bash
    pnpm dev
    ```
-5. Verify checks before pushing:
+6. Verify checks before pushing:
    ```bash
    pnpm lint
    pnpm format:check
