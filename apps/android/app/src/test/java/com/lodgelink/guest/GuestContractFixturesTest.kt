@@ -1,6 +1,7 @@
 package com.lodgelink.guest
 
 import com.lodgelink.guest.data.LodgeApiParser
+import com.lodgelink.guest.data.LodgeSocketPayloadParser
 import com.lodgelink.guest.data.LodgeSocketWebRtcClient
 import com.lodgelink.guest.model.ActivationResult
 import com.lodgelink.guest.model.QuickRequestStatus
@@ -113,5 +114,32 @@ class GuestContractFixturesTest {
     fun `guest socket url targets the guest namespace`() {
         assertEquals("https://lodge.lan/guest", LodgeSocketWebRtcClient.guestNamespaceUrl("https://lodge.lan"))
         assertEquals("https://lodge.lan/guest", LodgeSocketWebRtcClient.guestNamespaceUrl("https://lodge.lan/"))
+    }
+
+    @Test
+    fun `call accepted fixture exposes the UDP and TCP TURN urls`() {
+        val creds = LodgeSocketPayloadParser.parseTurnCredentials(
+            JSONObject(fixture("call-accepted.json"))
+        )
+        requireNotNull(creds)
+        assertEquals(
+            listOf(
+                "turn:lodge.lan:3478?transport=udp",
+                "turn:lodge.lan:3478?transport=tcp"
+            ),
+            creds.turnUrls
+        )
+        assertEquals("1796890800:guest", creds.turnUsername)
+        assertEquals("a3f1c9d2e4b7", creds.turnPassword)
+    }
+
+    @Test
+    fun `stay updated fixture parses the extension window`() {
+        val update = LodgeSocketPayloadParser.parseStayUpdate(
+            JSONObject(fixture("stay-updated.json"))
+        )
+        requireNotNull(update)
+        assertEquals(1796967000000L, update.validTillMillis)
+        assertEquals(1796890900000L, update.serverTimeMillis)
     }
 }

@@ -590,7 +590,8 @@ class LodgeViewModel(
         isMutedState = false
         isSpeakerState = false
         connectedSeconds = 0
-        _callUiState.value = CallUiState.Ringing
+        // Show Connecting until the server confirms the call with call:ringing, then Ringing.
+        _callUiState.value = CallUiState.Connecting
         _screen.value = AppScreen.Calling
 
         stopCallJobs()

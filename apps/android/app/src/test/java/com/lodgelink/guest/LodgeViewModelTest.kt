@@ -232,12 +232,16 @@ class LodgeViewModelTest {
         mockEnv.setNextCallOutcome(MockCallOutcome.ACCEPT)
         vm.startReceptionCall(hasAudioPermission = true)
         assertEquals(AppScreen.Calling, vm.screen.value)
-        assertEquals(CallUiState.Ringing, vm.callUiState.value)
-
-        advanceTimeBy(1_700L)
+        // The server is the only authority: stay on Connecting until the gateway emits ringing.
         assertEquals(CallUiState.Connecting, vm.callUiState.value)
 
-        advanceTimeBy(1_300L)
+        advanceTimeBy(1L)
+        assertEquals(CallUiState.Ringing, vm.callUiState.value)
+
+        advanceTimeBy(MockLodgeData.CALL_RINGING_MS)
+        assertEquals(CallUiState.Connecting, vm.callUiState.value)
+
+        advanceTimeBy(MockLodgeData.CALL_CONNECTING_MS)
         assertEquals(AppScreen.InCall, vm.screen.value)
         assertTrue(vm.callUiState.value is CallUiState.Connected)
 

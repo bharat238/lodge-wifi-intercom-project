@@ -5,11 +5,14 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import com.lodgelink.guest.BuildConfig
+import com.lodgelink.guest.CallForegroundService
 import com.lodgelink.guest.model.QuickRequestStatus
 import com.lodgelink.guest.model.QuickRequestType
+import com.lodgelink.guest.model.StaySession
 import com.lodgelink.guest.model.StayStatusResult
 import io.socket.client.IO
 import io.socket.client.Socket
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +24,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import org.json.JSONObject
 import org.webrtc.AudioSource
@@ -35,25 +39,41 @@ import org.webrtc.RtpReceiver
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.audio.JavaAudioDeviceModule
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class TurnCredentials(
-    val turnUrl: String,
+    val turnUrls: List<String>,
     val turnUsername: String,
     val turnPassword: String
+)
+
+/** Payload of the server's `stay:updated` event when reception extends the stay. */
+data class StayUpdate(
+    val validTillMillis: Long,
+    val serverTimeMillis: Long?
 )
 
 object LodgeSocketPayloadParser {
     fun parseTurnCredentials(payload: JSONObject?): TurnCredentials? {
         if (payload == null) return null
-        val url = payload.optString("turnUrl", "").trim()
-            .ifEmpty { payload.optJSONArray("turnUrls")?.optString(0).orEmpty().trim() }
+        val urls = mutableListOf<String>()
+        payload.optJSONArray("turnUrls")?.let { array ->
+            for (index in 0 until array.length()) {
+                val url = array.optString(index, "").trim()
+                if (url.isNotEmpty()) urls.add(url)
+            }
+        }
+        if (urls.isEmpty()) {
+            val single = payload.optString("turnUrl", "").trim()
+            if (single.isNotEmpty()) urls.add(single)
+        }
         val username = payload.optString("turnUsername", "").trim()
         val password = payload.optString("turnPassword", "").trim()
-        if (url.isEmpty() || username.isEmpty() || password.isEmpty()) return null
+        if (urls.isEmpty() || username.isEmpty() || password.isEmpty()) return null
         return TurnCredentials(
-            turnUrl = url,
+            turnUrls = urls,
             turnUsername = username,
             turnPassword = password
         )
@@ -83,6 +103,15 @@ object LodgeSocketPayloadParser {
             else -> defaultType
         }
         return SessionDescription(type, sdp)
+    }
+
+    /** Parses the server `stay:updated` payload, or null when there is no usable extension window. */
+    fun parseStayUpdate(payload: JSONObject?): StayUpdate? {
+        if (payload == null) return null
+        val validTill = payload.optLong("validTillMillis", 0L)
+        if (validTill <= 0L) return null
+        val serverTime = payload.optLong("serverTime", -1L).takeIf { it >= 0L }
+        return StayUpdate(validTillMillis = validTill, serverTimeMillis = serverTime)
     }
 }
 
@@ -122,16 +151,26 @@ class LodgeSocketWebRtcClient(
     private var remoteOfferPendingTurn: SessionDescription? = null
     private var callbackDelayJob: Job? = null
 
+    // Session snapshot used to apply the stay:updated extension the server pushes over the socket.
+    private var currentSession: StaySession? = null
+    // Remote ICE candidates that arrived before setRemoteDescription finished; flushed afterwards.
+    private val pendingRemoteIce = ConcurrentLinkedQueue<IceCandidate>()
+    @Volatile
+    private var remoteDescriptionSet = false
+    // Completed when the server acknowledges call:callback with callback:queued.
+    private var callbackAck: CompletableDeferred<Boolean>? = null
+
     fun observeStayUpdates(): Flow<StayStatusResult> = _stayUpdates.asSharedFlow()
 
     fun observeRequestUpdates(): Flow<Pair<QuickRequestType, QuickRequestStatus>> =
         _requestUpdates.asSharedFlow()
 
     @Synchronized
-    fun connect(guestToken: String) {
+    fun connect(guestToken: String, session: StaySession? = null) {
         if (guestToken.isBlank()) return
         val baseUrl = baseUrlProvider().trimEnd('/')
         if (socket != null && connectedToken == guestToken && connectedBaseUrl == baseUrl) {
+            if (session != null) currentSession = session
             if (socket?.connected() != true) {
                 socket?.connect()
             }
@@ -141,6 +180,7 @@ class LodgeSocketWebRtcClient(
         disconnectInternal()
         connectedToken = guestToken
         connectedBaseUrl = baseUrl
+        if (session != null) currentSession = session
 
         val options = IO.Options().apply {
             auth = mapOf("token" to guestToken)
@@ -199,11 +239,35 @@ class LodgeSocketWebRtcClient(
             _stayUpdates.tryEmit(StayStatusResult.Unauthorised)
         }
 
+        sock.on("stay:updated") { args ->
+            val payload = args.firstOrNull() as? JSONObject ?: return@on
+            val update = LodgeSocketPayloadParser.parseStayUpdate(payload) ?: return@on
+            val base = currentSession ?: return@on
+            val updated = base.copy(validTillMillis = update.validTillMillis)
+            currentSession = updated
+            _stayUpdates.tryEmit(
+                StayStatusResult.Active(
+                    session = updated,
+                    wasExtended = true,
+                    serverTimeMillis = update.serverTimeMillis
+                )
+            )
+        }
+
         sock.on("request:updated") { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@on
             val parsed = LodgeApiParser.parseSingleRequestObject(payload, clockMillis())
                 ?: return@on
             _requestUpdates.tryEmit(parsed)
+        }
+
+        sock.on("call:ringing") {
+            // The server emits this only after it created the call, so Ringing mirrors the server.
+            _internalCallSignals.tryEmit(CallSignal.Ringing)
+        }
+
+        sock.on("callback:queued") {
+            callbackAck?.complete(true)
         }
 
         sock.on("call:accepted") { args ->
@@ -256,7 +320,7 @@ class LodgeSocketWebRtcClient(
         sock.on("webrtc:ice") { args ->
             val payload = args.firstOrNull() as? JSONObject ?: return@on
             val candidate = LodgeSocketPayloadParser.parseIceCandidate(payload) ?: return@on
-            peerConnection?.addIceCandidate(candidate)
+            queueOrApplyRemoteIce(candidate)
         }
     }
 
@@ -285,7 +349,9 @@ class LodgeSocketWebRtcClient(
             }
         }
 
-        trySend(CallSignal.Ringing)
+        // Keep the call alive while the app is backgrounded; the Ringing state is shown only after
+        // the server confirms the call with call:ringing.
+        CallForegroundService.start(appContext)
         activeSocket.emit("call:request")
 
         awaitClose {
@@ -322,8 +388,13 @@ class LodgeSocketWebRtcClient(
         val sock = socket ?: return false
         if (!sock.connected()) return false
         callbackDelayJob?.cancel()
+        val ack = CompletableDeferred<Boolean>()
+        callbackAck = ack
         sock.emit("call:callback")
-        return true
+        // Only report success once the server acknowledges with callback:queued.
+        val queued = withTimeoutOrNull(CALLBACK_ACK_TIMEOUT_MS) { ack.await() } ?: false
+        callbackAck = null
+        return queued
     }
 
     private fun startWebRtcWithRelay(creds: TurnCredentials) {
@@ -336,12 +407,13 @@ class LodgeSocketWebRtcClient(
         closePeerConnectionOnly()
         configureCallAudioMode(speakerOn = isSpeakerState)
 
-        val iceServers = listOf(
-            PeerConnection.IceServer.builder(creds.turnUrl)
+        // One IceServer per TURN url so both the UDP and TCP transports the server issues are used.
+        val iceServers = creds.turnUrls.map { url ->
+            PeerConnection.IceServer.builder(url)
                 .setUsername(creds.turnUsername)
                 .setPassword(creds.turnPassword)
                 .createIceServer()
-        )
+        }
         val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
             iceTransportsType = PeerConnection.IceTransportsType.RELAY
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
@@ -457,37 +529,71 @@ class LodgeSocketWebRtcClient(
     }
 
     private fun setRemoteOfferAndSendAnswer(pc: PeerConnection, offer: SessionDescription) {
+        setRemoteDescriptionThen(pc, offer) {
+            val constraints = MediaConstraints().apply {
+                mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
+                mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "false"))
+            }
+            pc.createAnswer(object : SdpObserver {
+                override fun onCreateSuccess(answer: SessionDescription?) {
+                    if (answer == null) return
+                    pc.setLocalDescription(SimpleSdpObserver(), answer)
+                    val payload = JSONObject().apply {
+                        put("sdp", answer.description)
+                        put("type", "answer")
+                    }
+                    socket?.emit("webrtc:answer", payload)
+                }
+
+                override fun onSetSuccess() = Unit
+                override fun onCreateFailure(error: String?) = Unit
+                override fun onSetFailure(error: String?) = Unit
+            }, constraints)
+        }
+    }
+
+    private fun handleIncomingAnswer(answer: SessionDescription) {
+        val pc = peerConnection ?: return
+        setRemoteDescriptionThen(pc, answer) {}
+    }
+
+    /**
+     * Applies the remote SDP, then marks the remote description ready, flushes any buffered remote
+     * ICE candidates and runs [onSet]. Remote candidates that arrive before this point are queued by
+     * [queueOrApplyRemoteIce] so none are dropped before the remote description exists.
+     */
+    private fun setRemoteDescriptionThen(
+        pc: PeerConnection,
+        sdp: SessionDescription,
+        onSet: () -> Unit
+    ) {
         pc.setRemoteDescription(object : SdpObserver {
             override fun onSetSuccess() {
-                val constraints = MediaConstraints().apply {
-                    mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
-                    mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "false"))
-                }
-                pc.createAnswer(object : SdpObserver {
-                    override fun onCreateSuccess(answer: SessionDescription?) {
-                        if (answer == null) return
-                        pc.setLocalDescription(SimpleSdpObserver(), answer)
-                        val payload = JSONObject().apply {
-                            put("sdp", answer.description)
-                            put("type", "answer")
-                        }
-                        socket?.emit("webrtc:answer", payload)
-                    }
-
-                    override fun onSetSuccess() = Unit
-                    override fun onCreateFailure(error: String?) = Unit
-                    override fun onSetFailure(error: String?) = Unit
-                }, constraints)
+                remoteDescriptionSet = true
+                flushPendingRemoteIce(pc)
+                onSet()
             }
 
             override fun onCreateSuccess(sdp: SessionDescription?) = Unit
             override fun onCreateFailure(error: String?) = Unit
             override fun onSetFailure(error: String?) = Unit
-        }, offer)
+        }, sdp)
     }
 
-    private fun handleIncomingAnswer(answer: SessionDescription) {
-        peerConnection?.setRemoteDescription(SimpleSdpObserver(), answer)
+    private fun queueOrApplyRemoteIce(candidate: IceCandidate) {
+        val pc = peerConnection
+        if (pc == null || !remoteDescriptionSet) {
+            pendingRemoteIce.add(candidate)
+            return
+        }
+        pc.addIceCandidate(candidate)
+    }
+
+    private fun flushPendingRemoteIce(pc: PeerConnection) {
+        while (true) {
+            val candidate = pendingRemoteIce.poll() ?: break
+            pc.addIceCandidate(candidate)
+        }
     }
 
     private fun ensureWebRtcFactory() {
@@ -564,6 +670,8 @@ class LodgeSocketWebRtcClient(
         runCatching { peerConnection?.close() }
         runCatching { peerConnection?.dispose() }
         peerConnection = null
+        remoteDescriptionSet = false
+        pendingRemoteIce.clear()
     }
 
     private fun cleanupCallResources(emitEndToServer: Boolean) {
@@ -574,6 +682,7 @@ class LodgeSocketWebRtcClient(
         remoteOfferPendingTurn = null
         closePeerConnectionOnly()
         restoreAudioMode()
+        CallForegroundService.stop(appContext)
     }
 
     fun release() {
@@ -595,6 +704,7 @@ class LodgeSocketWebRtcClient(
         private val webrtcInitialized = AtomicBoolean(false)
         private const val LOCAL_AUDIO_TRACK_ID = "lodgelink_audio"
         private const val LOCAL_STREAM_ID = "lodgelink_stream"
+        private const val CALLBACK_ACK_TIMEOUT_MS = 8_000L
 
         /**
          * The guest app must join the `/guest` Socket.IO namespace. Connecting to the root

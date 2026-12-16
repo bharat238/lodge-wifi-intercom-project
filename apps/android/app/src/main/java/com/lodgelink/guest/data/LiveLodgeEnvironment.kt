@@ -44,7 +44,7 @@ class LiveLodgeEnvironment(
     override suspend fun activate(rawCode: String): ActivationResult {
         val result = apiClient.activate(rawCode, deviceIdProvider())
         if (result is ActivationResult.Success) {
-            socketWebRtcClient.connect(result.session.guestToken)
+            socketWebRtcClient.connect(result.session.guestToken, result.session)
         }
         return result
     }
@@ -61,7 +61,7 @@ class LiveLodgeEnvironment(
 
     override fun connectSession(session: StaySession) {
         if (session.guestToken.isNotBlank()) {
-            socketWebRtcClient.connect(session.guestToken)
+            socketWebRtcClient.connect(session.guestToken, session)
         }
     }
 

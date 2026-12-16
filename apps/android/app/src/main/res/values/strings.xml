@@ -19,4 +19,8 @@
     <string name="cd_minimize_call">Minimize call</string>
     <string name="cd_star">Rate stay star</string>
     <string name="cd_callback">Request callback</string>
+    <string name="call_channel_name">Reception call</string>
+    <string name="call_channel_description">Shown while you are on a call with reception.</string>
+    <string name="call_notification_title">Reception call</string>
+    <string name="call_notification_text">You are on a call with reception.</string>
 </resources>

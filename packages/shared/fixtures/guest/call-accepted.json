@@ -1,0 +1,11 @@
+{
+  "callId": "22222222-2222-4222-8222-222222222222",
+  "turnUrl": "turn:lodge.lan:3478?transport=udp",
+  "turnUrls": [
+    "turn:lodge.lan:3478?transport=udp",
+    "turn:lodge.lan:3478?transport=tcp"
+  ],
+  "turnUsername": "1796890800:guest",
+  "turnPassword": "a3f1c9d2e4b7",
+  "ttl": 600
+}

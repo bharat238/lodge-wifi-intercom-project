@@ -238,13 +238,24 @@ class LodgeApiParserTest {
     @Test
     fun `socket payload parser extracts TURN credentials, SDP, and ICE`() {
         val turnJson = JSONObject(
-            """{"turnUrl": "turn:192.168.1.100:3478?transport=udp", "turnUsername": "u1", "turnPassword": "p1"}"""
+            """{"turnUrls": ["turn:lodge.lan:3478?transport=udp", "turn:lodge.lan:3478?transport=tcp"], "turnUsername": "u1", "turnPassword": "p1"}"""
         )
         val creds = LodgeSocketPayloadParser.parseTurnCredentials(turnJson)
         assertNotNull(creds)
-        assertEquals("turn:192.168.1.100:3478?transport=udp", creds!!.turnUrl)
+        assertEquals(
+            listOf("turn:lodge.lan:3478?transport=udp", "turn:lodge.lan:3478?transport=tcp"),
+            creds!!.turnUrls
+        )
         assertEquals("u1", creds.turnUsername)
         assertEquals("p1", creds.turnPassword)
+
+        val singleTurnJson = JSONObject(
+            """{"turnUrl": "turn:lodge.lan:3478?transport=udp", "turnUsername": "u1", "turnPassword": "p1"}"""
+        )
+        assertEquals(
+            listOf("turn:lodge.lan:3478?transport=udp"),
+            LodgeSocketPayloadParser.parseTurnCredentials(singleTurnJson)?.turnUrls
+        )
 
         val answerJson = JSONObject("""{"sdp": "v=0...", "type": "answer"}""")
         val sdp = LodgeSocketPayloadParser.parseSessionDescription(answerJson, SessionDescription.Type.ANSWER)

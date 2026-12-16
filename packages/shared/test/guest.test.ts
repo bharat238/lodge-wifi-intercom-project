@@ -11,6 +11,7 @@ import {
   toGuestRequestApiKey,
   toServerGuestRequestType,
 } from '../src/guest.js';
+import { CallAcceptedPayloadSchema, StayUpdatedPayloadSchema } from '../src/socket.js';
 
 function fixture<T>(name: string): T {
   return JSON.parse(
@@ -38,6 +39,15 @@ describe('guest API fixtures and contracts', () => {
     );
     expect(GuestRequestsResponseSchema.parse(fixture('requests-response'))).toEqual(
       fixture('requests-response'),
+    );
+  });
+
+  it('parses the Android realtime fixtures (call accepted and stay updated)', () => {
+    expect(CallAcceptedPayloadSchema.parse(fixture('call-accepted'))).toEqual(
+      fixture('call-accepted'),
+    );
+    expect(StayUpdatedPayloadSchema.parse(fixture('stay-updated'))).toEqual(
+      fixture('stay-updated'),
     );
   });
 
