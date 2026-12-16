@@ -61,7 +61,7 @@ class LodgeApiParserTest {
             LodgeApiParser.parseActivationResponse(409, "{}", "h")
         )
         assertEquals(
-            ActivationResult.Failure(ActivationError.ExpiredCode),
+            ActivationResult.StayEnded,
             LodgeApiParser.parseActivationResponse(410, "{}", "h")
         )
         assertEquals(
@@ -72,6 +72,109 @@ class LodgeApiParserTest {
             ActivationResult.Failure(ActivationError.InvalidCode),
             LodgeApiParser.parseActivationResponse(400, "{}", "h")
         )
+    }
+
+    @Test
+    fun `parseActivationResponse reads the error code envelope and checkInAt`() {
+        val notStarted = """
+            {"error": {"code": "NOT_YET_CHECKED_IN", "message": "Your stay has not started yet",
+             "details": {"checkInAt": 1700000000000}}}
+        """.trimIndent()
+        val result = LodgeApiParser.parseActivationResponse(403, notStarted, "h")
+        assertTrue(result is ActivationResult.NotYetCheckedIn)
+        assertEquals(1700000000000L, (result as ActivationResult.NotYetCheckedIn).checkInAtMillis)
+
+        val ended = """{"error": {"code": "STAY_ENDED", "message": "Your stay has ended"}}"""
+        assertEquals(
+            ActivationResult.StayEnded,
+            LodgeApiParser.parseActivationResponse(410, ended, "h")
+        )
+
+        // error code alone (without a matching status code) still routes correctly
+        assertEquals(
+            ActivationResult.StayEnded,
+            LodgeApiParser.parseActivationResponse(400, ended, "h")
+        )
+    }
+
+    @Test
+    fun `parseActivationResponse captures serverTime for the countdown offset`() {
+        val body = """
+            {
+              "token": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+              "session": {
+                "roomLabel": "Room 204",
+                "guestName": "Rohan Mehta",
+                "wifiSsid": "LodgeLink-Guest",
+                "wifiToken": "9XP2K4LM10",
+                "checkInTimeMillis": 1700000000000,
+                "validTillMillis": 1700086400000
+              },
+              "serverTime": 1700000123456
+            }
+        """.trimIndent()
+        val result = LodgeApiParser.parseActivationResponse(200, body, "h")
+        assertTrue(result is ActivationResult.Success)
+        assertEquals(1700000123456L, (result as ActivationResult.Success).serverTimeMillis)
+    }
+
+    @Test
+    fun `parseMeResponse splits 403 not started from 410 stay ended`() {
+        val previous = StaySession(
+            roomLabel = "Room 204",
+            guestName = "Rohan Mehta",
+            checkInTimeMillis = 1L,
+            validTillMillis = 2L,
+            wifiToken = "TOKEN123",
+            activationCodeHash = "h",
+            guestToken = "jwt"
+        )
+        val notStarted = """
+            {"error": {"code": "NOT_YET_CHECKED_IN", "message": "Your stay has not started yet",
+             "details": {"checkInAt": 1700000000000}}}
+        """.trimIndent()
+        val result = LodgeApiParser.parseMeResponse(403, notStarted, previous)
+        assertTrue(result is StayStatusResult.NotYetCheckedIn)
+        assertEquals(1700000000000L, (result as StayStatusResult.NotYetCheckedIn).checkInAtMillis)
+
+        assertEquals(
+            StayStatusResult.CheckedOut,
+            LodgeApiParser.parseMeResponse(
+                410,
+                """{"error": {"code": "STAY_ENDED", "message": "Your stay has ended"}}""",
+                previous
+            )
+        )
+    }
+
+    @Test
+    fun `parseMeResponse captures serverTime on an active stay`() {
+        val previous = StaySession(
+            roomLabel = "Room 204",
+            guestName = "Rohan Mehta",
+            checkInTimeMillis = 1700000000000L,
+            validTillMillis = 1700086400000L,
+            wifiToken = "9XP2K4LM",
+            activationCodeHash = "hash123",
+            guestToken = "jwt-token"
+        )
+        val body = """
+            {
+              "session": {
+                "roomLabel": "Room 204",
+                "guestName": "Rohan Mehta",
+                "wifiSsid": "LodgeLink-Guest",
+                "wifiToken": "9XP2K4LM",
+                "checkInTimeMillis": 1700000000000,
+                "validTillMillis": 1700086400000
+              },
+              "requests": [],
+              "serverTime": 1700009999999
+            }
+        """.trimIndent()
+        val result = LodgeApiParser.parseMeResponse(200, body, previous)
+        assertTrue(result is StayStatusResult.Active)
+        assertEquals(1700009999999L, (result as StayStatusResult.Active).serverTimeMillis)
     }
 
     @Test

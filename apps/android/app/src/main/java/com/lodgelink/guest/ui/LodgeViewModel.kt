@@ -128,6 +128,10 @@ class LodgeViewModel(
     private val _currentTimeMillis = MutableStateFlow(clockMillis())
     val currentTimeMillis: StateFlow<Long> = _currentTimeMillis.asStateFlow()
 
+    /** Check-in time reported by the server with 403 NOT_YET_CHECKED_IN, for the not-started screen. */
+    private val _notYetCheckedInCheckInAt = MutableStateFlow<Long?>(null)
+    val notYetCheckedInCheckInAt: StateFlow<Long?> = _notYetCheckedInCheckInAt.asStateFlow()
+
     val debugUseMockSandbox: StateFlow<Boolean> =
         debugRouter?.useMockSandbox ?: MutableStateFlow(false)
     val debugBaseUrl: StateFlow<String> =
@@ -141,6 +145,18 @@ class LodgeViewModel(
     private var isMutedState = false
     private var isSpeakerState = false
     private var connectedSeconds = 0
+
+    // Offset between the server clock and this phone, learned from `serverTime` in guest responses.
+    // The countdown uses serverNow() so a wrong phone clock can never end or extend a stay.
+    private var serverTimeOffsetMillis = 0L
+
+    private fun serverNow(): Long = clockMillis() + serverTimeOffsetMillis
+
+    private fun applyServerTime(serverTimeMillis: Long?) {
+        if (serverTimeMillis != null) {
+            serverTimeOffsetMillis = serverTimeMillis - clockMillis()
+        }
+    }
 
     init {
         initializeFromStorage()
@@ -164,13 +180,11 @@ class LodgeViewModel(
     }
 
     private fun initializeFromStorage() {
-        _currentTimeMillis.value = clockMillis()
+        _currentTimeMillis.value = serverNow()
         val saved = storage.loadSession()
         if (saved != null) {
-            if (_currentTimeMillis.value >= saved.validTillMillis) {
-                endStayAndWipe(saved)
-                return
-            }
+            // The server is the only authority on the stay window. Restore and refresh; never
+            // end a stay from the phone clock.
             activeSession = saved
             activationGateway.connectSession(saved)
             _screen.value = AppScreen.Home
@@ -237,30 +251,25 @@ class LodgeViewModel(
     private fun startCheckoutWatcher() {
         viewModelScope.launch {
             while (isActive) {
-                delay(CHECKOUT_POLL_INTERVAL_MS)
-                _currentTimeMillis.value = clockMillis()
-                checkSavedCheckoutExpiry()
+                delay(STAY_POLL_INTERVAL_MS)
+                _currentTimeMillis.value = serverNow()
+                pollStayStatus()
             }
         }
     }
 
     fun onAppResumed() {
-        _currentTimeMillis.value = clockMillis()
-        checkSavedCheckoutExpiry()
-        val session = activeSession
+        _currentTimeMillis.value = serverNow()
+        val session = activeSession ?: storage.loadSession()
         if (session != null && _screen.value != AppScreen.StayEnded) {
             activationGateway.connectSession(session)
             refreshStayStatus()
         }
     }
 
-    fun checkSavedCheckoutExpiry() {
-        val now = clockMillis()
-        _currentTimeMillis.value = now
-        val session = activeSession ?: storage.loadSession() ?: return
-        if (now >= session.validTillMillis) {
-            endStayAndWipe(session)
-        }
+    /** Asks the server whether the stay is still valid. Never decides from the phone clock. */
+    fun pollStayStatus() {
+        refreshStayStatus()
     }
 
     fun onCodeChanged(raw: String) {
@@ -310,7 +319,8 @@ class LodgeViewModel(
     fun onDeepLinkIntent(uri: Uri?) {
         val extracted = StayCodeFormatter.extractFromDeepLink(uri) ?: return
         val existing = activeSession ?: storage.loadSession()
-        if (existing != null && !storage.isStayEnded() && clockMillis() < existing.validTillMillis) {
+        // If a stay is already on this phone, let the server refresh it instead of re-activating.
+        if (existing != null && !storage.isStayEnded()) {
             return
         }
         _codeInput.value = extracted
@@ -335,7 +345,8 @@ class LodgeViewModel(
 
             when (result) {
                 is ActivationResult.Success -> {
-                    _currentTimeMillis.value = clockMillis()
+                    applyServerTime(result.serverTimeMillis)
+                    _currentTimeMillis.value = serverNow()
                     storage.clearStayEnded()
                     storage.markCodeUsed(result.session.activationCodeHash)
                     storage.saveSession(result.session)
@@ -346,6 +357,7 @@ class LodgeViewModel(
                     _homeCallError.value = null
                     _callbackRequested.value = false
                     _checkoutWarningDismissed.value = false
+                    _notYetCheckedInCheckInAt.value = null
                     _quickRequests.value = initialQuickRequests()
                     _homeUiState.value = HomeUiState.Ready(
                         session = result.session,
@@ -353,6 +365,21 @@ class LodgeViewModel(
                         quickRequests = _quickRequests.value
                     )
                     _screen.value = AppScreen.Home
+                }
+
+                is ActivationResult.NotYetCheckedIn -> {
+                    _activationUiState.value = ActivationUiState.Idle
+                    _notYetCheckedInCheckInAt.value = result.checkInAtMillis
+                    _homeUiState.value = HomeUiState.NoActiveStay
+                    _screen.value = AppScreen.NotYetCheckedIn
+                }
+
+                ActivationResult.StayEnded -> {
+                    _activationUiState.value = ActivationUiState.Idle
+                    storage.markStayEnded()
+                    _notYetCheckedInCheckInAt.value = null
+                    _homeUiState.value = HomeUiState.NoActiveStay
+                    _screen.value = AppScreen.StayEnded
                 }
 
                 is ActivationResult.Failure -> {
@@ -367,17 +394,12 @@ class LodgeViewModel(
         if (session == null) {
             if (storage.isStayEnded()) {
                 _screen.value = AppScreen.StayEnded
-            } else {
+            } else if (_screen.value != AppScreen.NotYetCheckedIn) {
                 _homeUiState.value = HomeUiState.NoActiveStay
             }
             return
         }
-        val now = clockMillis()
-        _currentTimeMillis.value = now
-        if (now >= session.validTillMillis) {
-            endStayAndWipe(session)
-            return
-        }
+        _currentTimeMillis.value = serverNow()
 
         viewModelScope.launch {
             val result = withTimeoutOrNull(LOADING_TIMEOUT_MS) {
@@ -391,12 +413,8 @@ class LodgeViewModel(
     private fun handleStayStatusResult(status: StayStatusResult) {
         when (status) {
             is StayStatusResult.Active -> {
-                val now = clockMillis()
-                _currentTimeMillis.value = now
-                if (now >= status.session.validTillMillis) {
-                    endStayAndWipe(status.session)
-                    return
-                }
+                applyServerTime(status.serverTimeMillis)
+                _currentTimeMillis.value = serverNow()
                 _isOffline.value = false
                 activeSession = status.session
                 storage.saveSession(status.session)
@@ -415,9 +433,20 @@ class LodgeViewModel(
                     callEndedNotice = previousReady?.callEndedNotice == true,
                     quickRequests = _quickRequests.value
                 )
+                _notYetCheckedInCheckInAt.value = null
+                if (_screen.value == AppScreen.NotYetCheckedIn || _screen.value == AppScreen.Activation) {
+                    _screen.value = AppScreen.Home
+                }
                 if (_homeCallError.value == CallError.Offline) {
                     _homeCallError.value = null
                 }
+            }
+
+            is StayStatusResult.NotYetCheckedIn -> {
+                // Server says the stay has not started. Show only the not-started screen.
+                _notYetCheckedInCheckInAt.value = status.checkInAtMillis
+                _homeUiState.value = HomeUiState.NoActiveStay
+                _screen.value = AppScreen.NotYetCheckedIn
             }
 
             is StayStatusResult.Offline -> {
@@ -525,10 +554,6 @@ class LodgeViewModel(
             return
         }
         val session = activeSession ?: storage.loadSession() ?: return
-        if (clockMillis() >= session.validTillMillis) {
-            endStayAndWipe(session)
-            return
-        }
 
         if (!hasAudioPermission) {
             _homeCallError.value = CallError.MicrophoneOff
@@ -818,6 +843,8 @@ class LodgeViewModel(
         _homeCallError.value = null
         _callbackRequested.value = false
         _checkoutWarningDismissed.value = false
+        _notYetCheckedInCheckInAt.value = null
+        serverTimeOffsetMillis = 0L
         _homeUiState.value = HomeUiState.NoActiveStay
         _showQrScanner.value = false
         _screen.value = AppScreen.StayEnded
@@ -830,6 +857,25 @@ class LodgeViewModel(
         _quickRequests.value = initialQuickRequests()
         _callbackRequested.value = false
         _checkoutWarningDismissed.value = false
+        _homeUiState.value = HomeUiState.NoActiveStay
+        _screen.value = AppScreen.Activation
+    }
+
+    /** Re-ask the server whether the stay has started (not-started screen primary action). */
+    fun retryStayStartCheck() {
+        if (activeSession != null) {
+            refreshStayStatus()
+        } else if (StayCodeFormatter.isValidLength(_codeInput.value)) {
+            submitActivationCode()
+        } else {
+            goToActivationFromNotYet()
+        }
+    }
+
+    fun goToActivationFromNotYet() {
+        _codeInput.value = ""
+        _activationUiState.value = ActivationUiState.Idle
+        _notYetCheckedInCheckInAt.value = null
         _homeUiState.value = HomeUiState.NoActiveStay
         _screen.value = AppScreen.Activation
     }
@@ -1041,7 +1087,7 @@ class LodgeViewModel(
 
     fun devTriggerExpireCheckoutNow() {
         mockEnvironment?.triggerExpireCheckoutNow()
-        checkSavedCheckoutExpiry()
+        pollStayStatus()
     }
 
     fun devToggleOffline() {
@@ -1079,7 +1125,7 @@ class LodgeViewModel(
     companion object {
         private const val LOADING_TIMEOUT_MS = 10_000L
         private const val CALL_NO_ANSWER_TIMEOUT_MS = 30_000L
-        private const val CHECKOUT_POLL_INTERVAL_MS = 15_000L
+        private const val STAY_POLL_INTERVAL_MS = 30_000L
         const val TWO_HOURS_MILLIS = 2L * 3_600_000L
 
         private fun createDefaultBundle(application: Application): GatewayBundle {

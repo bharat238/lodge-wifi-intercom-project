@@ -40,6 +40,7 @@ import com.lodgelink.guest.ui.screens.HomeScreen
 import com.lodgelink.guest.ui.screens.InCallScreen
 import com.lodgelink.guest.ui.screens.QrScannerScreen
 import com.lodgelink.guest.ui.screens.StayEndedScreen
+import com.lodgelink.guest.ui.screens.StayNotStartedScreen
 import com.lodgelink.guest.ui.theme.LodgeColors
 import com.lodgelink.guest.ui.theme.LodgeLinkTheme
 
@@ -100,6 +101,7 @@ private fun LodgeLinkRoot(viewModel: LodgeViewModel) {
     val lodgeInfo by viewModel.lodgeInfo.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val currentTimeMillis by viewModel.currentTimeMillis.collectAsStateWithLifecycle()
+    val notYetCheckedInCheckInAt by viewModel.notYetCheckedInCheckInAt.collectAsStateWithLifecycle()
     val useMockSandbox by viewModel.debugUseMockSandbox.collectAsStateWithLifecycle()
     val debugBaseUrl by viewModel.debugBaseUrl.collectAsStateWithLifecycle()
 
@@ -208,6 +210,15 @@ private fun LodgeLinkRoot(viewModel: LodgeViewModel) {
                             AppScreen.StayEnded -> {
                                 StayEndedScreen(
                                     onActivateNewStay = viewModel::activateNewStayFromEnded,
+                                    onOpenDev = openDevAction
+                                )
+                            }
+
+                            AppScreen.NotYetCheckedIn -> {
+                                StayNotStartedScreen(
+                                    checkInAtMillis = notYetCheckedInCheckInAt,
+                                    onTryAgain = viewModel::retryStayStartCheck,
+                                    onEnterDifferentCode = viewModel::goToActivationFromNotYet,
                                     onOpenDev = openDevAction
                                 )
                             }

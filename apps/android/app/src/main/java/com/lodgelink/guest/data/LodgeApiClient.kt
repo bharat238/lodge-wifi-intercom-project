@@ -30,8 +30,9 @@ object LodgeApiParser {
         rawBody: String,
         activationCodeHash: String
     ): ActivationResult {
-        return when (statusCode) {
-            in 200..299 -> {
+        val errorCode = readErrorCode(rawBody)
+        return when {
+            statusCode in 200..299 -> {
                 val root = runCatching { JSONObject(rawBody) }.getOrNull()
                     ?: return ActivationResult.Failure(ActivationError.Generic)
                 val token = root.optString("token", "").trim()
@@ -44,13 +45,26 @@ object LodgeApiParser {
                     activationCodeHash = activationCodeHash,
                     guestToken = token
                 ) ?: return ActivationResult.Failure(ActivationError.Generic)
-                ActivationResult.Success(session)
+                ActivationResult.Success(
+                    session = session,
+                    serverTimeMillis = parseTimestampMillis(root, "serverTime")
+                )
             }
 
-            429 -> ActivationResult.Failure(ActivationError.RateLimited)
-            409 -> ActivationResult.Failure(ActivationError.UsedCode)
-            410 -> ActivationResult.Failure(ActivationError.ExpiredCode)
-            400, 401, 404 -> ActivationResult.Failure(ActivationError.InvalidCode)
+            statusCode == 403 || errorCode == "NOT_YET_CHECKED_IN" ->
+                ActivationResult.NotYetCheckedIn(readCheckInAt(rawBody))
+
+            statusCode == 410 || errorCode == "STAY_ENDED" -> ActivationResult.StayEnded
+
+            statusCode == 429 || errorCode == "RATE_LIMITED" ->
+                ActivationResult.Failure(ActivationError.RateLimited)
+
+            statusCode == 409 || errorCode == "CODE_ALREADY_USED" ->
+                ActivationResult.Failure(ActivationError.UsedCode)
+
+            statusCode == 400 || statusCode == 401 || statusCode == 404 || errorCode == "INVALID_CODE" ->
+                ActivationResult.Failure(ActivationError.InvalidCode)
+
             else -> ActivationResult.Failure(ActivationError.Generic)
         }
     }
@@ -60,10 +74,16 @@ object LodgeApiParser {
         rawBody: String,
         previousSession: StaySession
     ): StayStatusResult {
-        return when (statusCode) {
-            401 -> StayStatusResult.Unauthorised
-            403, 410 -> StayStatusResult.CheckedOut
-            in 200..299 -> {
+        val errorCode = readErrorCode(rawBody)
+        return when {
+            statusCode == 401 -> StayStatusResult.Unauthorised
+
+            statusCode == 410 || errorCode == "STAY_ENDED" -> StayStatusResult.CheckedOut
+
+            statusCode == 403 || errorCode == "NOT_YET_CHECKED_IN" ->
+                StayStatusResult.NotYetCheckedIn(readCheckInAt(rawBody))
+
+            statusCode in 200..299 -> {
                 val root = runCatching { JSONObject(rawBody) }.getOrNull()
                     ?: return StayStatusResult.Error
                 val sessionObj = root.optJSONObject("session") ?: root
@@ -86,7 +106,8 @@ object LodgeApiParser {
                 StayStatusResult.Active(
                     session = updated,
                     wasExtended = updated.validTillMillis > previousSession.validTillMillis,
-                    syncedRequests = syncedRequests
+                    syncedRequests = syncedRequests,
+                    serverTimeMillis = parseTimestampMillis(root, "serverTime")
                 )
             }
 
@@ -220,6 +241,20 @@ object LodgeApiParser {
             }
         }
         return null
+    }
+
+    /** Reads the server error envelope `{ error: { code } }` (see packages/shared GuestApiErrorSchema). */
+    private fun readErrorCode(rawBody: String): String? {
+        val root = runCatching { JSONObject(rawBody) }.getOrNull() ?: return null
+        val code = root.optJSONObject("error")?.optString("code", "").orEmpty().trim()
+        return code.uppercase().ifEmpty { null }
+    }
+
+    /** Reads `error.details.checkInAt` returned with 403 NOT_YET_CHECKED_IN. */
+    private fun readCheckInAt(rawBody: String): Long? {
+        val root = runCatching { JSONObject(rawBody) }.getOrNull() ?: return null
+        val details = root.optJSONObject("error")?.optJSONObject("details") ?: return null
+        return parseTimestampMillis(details, "checkInAt")
     }
 }
 

@@ -80,17 +80,29 @@ enum class ActivationError(val message: String) {
 }
 
 sealed class ActivationResult {
-    data class Success(val session: StaySession) : ActivationResult()
+    data class Success(
+        val session: StaySession,
+        val serverTimeMillis: Long? = null
+    ) : ActivationResult()
+
     data class Failure(val error: ActivationError) : ActivationResult()
+
+    /** Server returned 403 NOT_YET_CHECKED_IN: the stay has not started yet. */
+    data class NotYetCheckedIn(val checkInAtMillis: Long? = null) : ActivationResult()
+
+    /** Server returned 410 STAY_ENDED: the stay is over, show only the thank-you screen. */
+    data object StayEnded : ActivationResult()
 }
 
 sealed class StayStatusResult {
     data class Active(
         val session: StaySession,
         val wasExtended: Boolean = false,
-        val syncedRequests: Map<QuickRequestType, QuickRequestStatus>? = null
+        val syncedRequests: Map<QuickRequestType, QuickRequestStatus>? = null,
+        val serverTimeMillis: Long? = null
     ) : StayStatusResult()
 
+    data class NotYetCheckedIn(val checkInAtMillis: Long? = null) : StayStatusResult()
     data object CheckedOut : StayStatusResult()
     data object Unauthorised : StayStatusResult()
     data object Offline : StayStatusResult()
@@ -152,6 +164,7 @@ sealed class AppScreen {
     data object Calling : AppScreen()
     data object InCall : AppScreen()
     data object StayEnded : AppScreen()
+    data object NotYetCheckedIn : AppScreen()
 }
 
 object StayCodeFormatter {

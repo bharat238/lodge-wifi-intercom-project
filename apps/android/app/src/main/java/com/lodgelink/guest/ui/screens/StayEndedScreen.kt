@@ -56,11 +56,6 @@ fun StayEndedScreen(
                         color = LodgeColors.Ink
                     )
                     Text(
-                        text = "Your stay has ended.",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = LodgeColors.Ink
-                    )
-                    Text(
                         text = "To use this app again, please visit us again.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = LodgeColors.Muted
