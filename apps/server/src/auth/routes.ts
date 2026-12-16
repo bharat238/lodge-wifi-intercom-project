@@ -26,6 +26,13 @@ const LOGIN_LOCK_MS = 15 * 60 * 1000;
 const LOGIN_WINDOW_MS = 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 5;
 const COOKIE_NAME = 'll_sid';
+
+function sessionCookieAttributes(config: ServerConfig): string {
+  // Secure cookies are only stored by browsers over HTTPS. Production requires an
+  // HTTPS APP_ORIGIN, so derive the flag from it to keep local http:// development working.
+  const secure = config.appOrigin.startsWith('https:') ? '; Secure' : '';
+  return `Path=/; HttpOnly${secure}; SameSite=Strict`;
+}
 const loginBodySchema = LoginRequestSchema;
 const changePasswordBodySchema = ChangePasswordRequestSchema;
 const totpCodeBodySchema = z.strictObject({
@@ -269,7 +276,7 @@ export function registerAuthRoutes(
 
     reply.header(
       'set-cookie',
-      `${COOKIE_NAME}=${token}; Path=/; Max-Age=${SESSION_ABSOLUTE_MS / 1000}; HttpOnly; Secure; SameSite=Strict`,
+      `${COOKIE_NAME}=${token}; Max-Age=${SESSION_ABSOLUTE_MS / 1000}; ${sessionCookieAttributes(config)}`,
     );
     return reply.send({
       staff: publicStaff(staff),
@@ -302,7 +309,7 @@ export function registerAuthRoutes(
       dependencies.realtime?.revokeStaffSession(context.sessionId);
       reply.header(
         'set-cookie',
-        `${COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`,
+        `${COOKIE_NAME}=; Max-Age=0; ${sessionCookieAttributes(config)}`,
       );
       return reply.code(204).send();
     },
