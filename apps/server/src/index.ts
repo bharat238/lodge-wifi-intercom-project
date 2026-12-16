@@ -5,6 +5,7 @@ import { createDrizzleGuestRepository } from './guest/repository.js';
 import { createDrizzleRealtimeRepository } from './realtime/repository.js';
 import { createDrizzleRequestsRepository } from './requests/repository.js';
 import { createDrizzleReportsRepository } from './reports/repository.js';
+import { createDrizzleOpsRepository } from './ops/repository.js';
 import { createDrizzleStaffRepository } from './staff/repository.js';
 import type { RealtimeHub } from './realtime/service.js';
 import { ConfigValidationError, loadConfig } from './config.js';
@@ -46,6 +47,7 @@ async function start(): Promise<void> {
     requests: createDrizzleRequestsRepository(database.db),
     staff: createDrizzleStaffRepository(database.db),
     reports: createDrizzleReportsRepository(database.db),
+    ops: createDrizzleOpsRepository(database.db),
     onRealtimeHub: (hub) => {
       realtimeHub = hub;
     },
