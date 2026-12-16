@@ -29,7 +29,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lodgelink.guest.data.LodgeDefaults
 import com.lodgelink.guest.model.AppScreen
 import com.lodgelink.guest.model.HomeUiState
 import com.lodgelink.guest.ui.LodgeViewModel
@@ -113,7 +112,7 @@ private fun LodgeLinkRoot(viewModel: LodgeViewModel) {
     }
 
     val activeWifiSsid = (homeUiState as? HomeUiState.Ready)?.session?.wifiSsid
-        ?: LodgeDefaults.DEFAULT_WIFI_SSID
+        ?: lodgeInfo.wifiSsid
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (showQrScanner && screen == AppScreen.Activation) {

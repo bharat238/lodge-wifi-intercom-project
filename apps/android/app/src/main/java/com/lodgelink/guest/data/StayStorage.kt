@@ -174,7 +174,7 @@ class EncryptedStayStorage(
             val plaintext = cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
 
             val json = JSONObject(plaintext)
-            val rawSsid = json.optString(KEY_WIFI_SSID, "").ifBlank { DEFAULT_WIFI_SSID }
+            val rawSsid = json.optString(KEY_WIFI_SSID, "")
             val rawPortal = if (json.has(KEY_CAPTIVE_PORTAL_URL) && !json.isNull(KEY_CAPTIVE_PORTAL_URL)) {
                 json.optString(KEY_CAPTIVE_PORTAL_URL, "").ifBlank { null }
             } else {
@@ -264,7 +264,6 @@ class EncryptedStayStorage(
         private const val PREF_USED_CODES = "used_code_hashes"
         private const val AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding"
         private const val GCM_TAG_BITS = 128
-        private const val DEFAULT_WIFI_SSID = "LodgeLink-Guest"
 
         private const val KEY_ROOM = "room"
         private const val KEY_GUEST = "guest"

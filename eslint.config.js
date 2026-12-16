@@ -11,6 +11,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/coverage/**',
       '**/.vitest/**',
+      'apps/android/**',
       'lodgelink-apk/**',
     ],
   },

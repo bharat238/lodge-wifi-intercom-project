@@ -73,7 +73,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.lodgelink.guest.R
-import com.lodgelink.guest.data.LodgeDefaults
 import com.lodgelink.guest.model.CallError
 import com.lodgelink.guest.model.CallUiState
 import com.lodgelink.guest.model.HomeUiState
@@ -1156,23 +1155,18 @@ private fun LodgeInfoSheetContent(
 
         LodgeInfoDetailRow(
             iconResId = R.drawable.ic_lucide_clock,
-            title = "Breakfast hours",
-            body = lodgeInfo.breakfastHours
-        )
-        LodgeInfoDetailRow(
-            iconResId = R.drawable.ic_lucide_home,
-            title = "Standard checkout",
-            body = lodgeInfo.checkoutTimeLabel
+            title = "Reception hours",
+            body = lodgeInfo.receptionHours
         )
         LodgeInfoDetailRow(
             iconResId = R.drawable.ic_lucide_wifi,
-            title = "Wi-Fi login",
-            body = lodgeInfo.wifiHelpText
+            title = "Wi-Fi network",
+            body = lodgeInfo.wifiSsid
         )
         LodgeInfoDetailRow(
             iconResId = R.drawable.ic_lucide_phone,
-            title = "Reception & night duty",
-            body = lodgeInfo.emergencyNote
+            title = "Help",
+            body = lodgeInfo.helpText
         )
 
         LodgePrimaryButton(
@@ -1293,7 +1287,12 @@ private fun HomeScreenLightPreview() {
                     QuickRequestType.LATE_CHECKOUT to QuickRequestStatus.Idle
                 )
             ),
-            lodgeInfo = LodgeDefaults.DEFAULT_LODGE_INFO,
+            lodgeInfo = LodgeInfo(
+                lodgeName = "LodgeLink Test Lodge",
+                wifiSsid = "Lodge Guest",
+                receptionHours = "08:00-22:00",
+                helpText = "Contact reception for assistance."
+            ),
             currentTimeMillis = now,
             checkoutWarningDismissed = false,
             callbackRequested = false,
@@ -1336,7 +1335,12 @@ private fun HomeScreenDarkPreview() {
                 ),
                 isOffline = false
             ),
-            lodgeInfo = LodgeDefaults.DEFAULT_LODGE_INFO,
+            lodgeInfo = LodgeInfo(
+                lodgeName = "LodgeLink Test Lodge",
+                wifiSsid = "Lodge Guest",
+                receptionHours = "08:00-22:00",
+                helpText = "Contact reception for assistance."
+            ),
             currentTimeMillis = now,
             checkoutWarningDismissed = true,
             callbackRequested = false,

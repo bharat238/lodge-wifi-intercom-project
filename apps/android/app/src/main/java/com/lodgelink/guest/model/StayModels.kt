@@ -19,16 +19,16 @@ data class StaySession(
     val wifiToken: String,
     val activationCodeHash: String,
     val guestToken: String = "",
-    val wifiSsid: String = "LodgeLink-Guest",
+    val wifiSsid: String = "",
     val captivePortalUrl: String? = null
 )
 
+/** Lodge details served by GET /api/guest/lodge-info (packages/shared GuestLodgeInfoResponseSchema). */
 data class LodgeInfo(
     val lodgeName: String,
-    val breakfastHours: String,
-    val checkoutTimeLabel: String,
-    val wifiHelpText: String,
-    val emergencyNote: String
+    val wifiSsid: String,
+    val receptionHours: String,
+    val helpText: String
 )
 
 enum class QuickRequestType(

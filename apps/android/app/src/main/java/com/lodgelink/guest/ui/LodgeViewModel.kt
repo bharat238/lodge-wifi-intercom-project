@@ -119,7 +119,7 @@ class LodgeViewModel(
     private val _checkoutWarningDismissed = MutableStateFlow(false)
     val checkoutWarningDismissed: StateFlow<Boolean> = _checkoutWarningDismissed.asStateFlow()
 
-    private val _lodgeInfo = MutableStateFlow(activationGateway.getLodgeInfo())
+    private val _lodgeInfo = MutableStateFlow(EMPTY_LODGE_INFO)
     val lodgeInfo: StateFlow<LodgeInfo> = _lodgeInfo.asStateFlow()
 
     private val _themeMode = MutableStateFlow(ThemeMode.SYSTEM)
@@ -160,11 +160,21 @@ class LodgeViewModel(
 
     init {
         initializeFromStorage()
+        refreshLodgeInfo()
         observeStayUpdates()
         observeRequestUpdates()
         observeConnectivity()
         if (enableBackgroundWatcher) {
             startCheckoutWatcher()
+        }
+    }
+
+    /** Loads the lodge name, Wi-Fi SSID and help text from GET /api/guest/lodge-info. */
+    private fun refreshLodgeInfo() {
+        viewModelScope.launch {
+            activationGateway.loadLodgeInfo()?.let { info ->
+                _lodgeInfo.value = info
+            }
         }
     }
 
@@ -1127,6 +1137,14 @@ class LodgeViewModel(
         private const val CALL_NO_ANSWER_TIMEOUT_MS = 30_000L
         private const val STAY_POLL_INTERVAL_MS = 30_000L
         const val TWO_HOURS_MILLIS = 2L * 3_600_000L
+
+        /** Shown until GET /api/guest/lodge-info returns the real lodge details. */
+        private val EMPTY_LODGE_INFO = LodgeInfo(
+            lodgeName = "",
+            wifiSsid = "",
+            receptionHours = "",
+            helpText = ""
+        )
 
         private fun createDefaultBundle(application: Application): GatewayBundle {
             val context = application.applicationContext

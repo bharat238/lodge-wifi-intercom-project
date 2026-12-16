@@ -88,12 +88,25 @@ class GuestContractFixturesTest {
     }
 
     @Test
-    fun `lodge info fixture exposes the fields the app loads at runtime`() {
-        val info = JSONObject(fixture("lodge-info-response.json")).getJSONObject("lodgeInfo")
-        assertEquals("LodgeLink Test Lodge", info.getString("lodgeName"))
-        assertEquals("Lodge Guest", info.getString("wifiSsid"))
-        assertTrue(info.has("receptionHours"))
-        assertTrue(info.has("helpText"))
+    fun `lodge info fixture parses into the lodge details the app loads`() {
+        val info = LodgeApiParser.parseLodgeInfoResponse(
+            statusCode = 200,
+            rawBody = fixture("lodge-info-response.json")
+        )
+        requireNotNull(info)
+        assertEquals("LodgeLink Test Lodge", info.lodgeName)
+        assertEquals("Lodge Guest", info.wifiSsid)
+        assertEquals("08:00-22:00", info.receptionHours)
+        assertEquals("Contact reception for assistance.", info.helpText)
+    }
+
+    @Test
+    fun `lodge info is null when the server reports an error`() {
+        val info = LodgeApiParser.parseLodgeInfoResponse(
+            statusCode = 503,
+            rawBody = """{"error":{"code":"SERVICE_UNAVAILABLE","message":"Lodge settings are unavailable"}}"""
+        )
+        assertTrue(info == null)
     }
 
     @Test

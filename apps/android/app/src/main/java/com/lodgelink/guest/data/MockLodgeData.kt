@@ -29,14 +29,19 @@ enum class MockCallOutcome {
 }
 
 object MockLodgeData {
-    const val MOCK_LODGE_NAME = "Whispering Pines Lodge"
+    const val MOCK_LODGE_NAME = "Demo Lodge"
     const val MOCK_ROOM = "Room 101"
     const val MOCK_GUEST_NAME = "Asha Patel"
     const val MOCK_WIFI_TOKEN = "7KQ4M9TX"
     const val MOCK_WIFI_SSID = "LodgeLink-Guest"
     const val MOCK_CAPTIVE_PORTAL_URL = "http://wifi.lodgelink.local/login"
 
-    val MOCK_LODGE_INFO = LodgeDefaults.DEFAULT_LODGE_INFO
+    val MOCK_LODGE_INFO = LodgeInfo(
+        lodgeName = MOCK_LODGE_NAME,
+        wifiSsid = MOCK_WIFI_SSID,
+        receptionHours = "07:00 – 23:00 IST",
+        helpText = "Join $MOCK_WIFI_SSID, then enter your Wi-Fi token on the login page."
+    )
 
     const val CODE_VALID_DEMO = "DEMO2345"
     val EXTRA_VALID_CODES = setOf("NEWSTAY1", "NEWSTAY2", "STAY2026")
@@ -160,7 +165,7 @@ class MockLodgeEnvironment(
     override fun observeRequestUpdates(): Flow<Pair<QuickRequestType, QuickRequestStatus>> =
         _requestUpdates.asSharedFlow()
 
-    override fun getLodgeInfo(): LodgeInfo = MockLodgeData.MOCK_LODGE_INFO
+    override suspend fun loadLodgeInfo(): LodgeInfo? = MockLodgeData.MOCK_LODGE_INFO
 
     override fun submitQuickRequest(
         type: QuickRequestType,

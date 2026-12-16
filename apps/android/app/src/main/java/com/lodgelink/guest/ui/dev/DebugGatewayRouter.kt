@@ -74,7 +74,7 @@ class DebugGatewayRouter(
     override fun observeRequestUpdates(): Flow<Pair<QuickRequestType, QuickRequestStatus>> =
         merge(liveEnvironment.observeRequestUpdates(), mockEnvironment.observeRequestUpdates())
 
-    override fun getLodgeInfo(): LodgeInfo = activeActivation().getLodgeInfo()
+    override suspend fun loadLodgeInfo(): LodgeInfo? = activeActivation().loadLodgeInfo()
 
     override fun submitQuickRequest(
         type: QuickRequestType,

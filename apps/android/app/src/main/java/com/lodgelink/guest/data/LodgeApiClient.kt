@@ -3,6 +3,7 @@ package com.lodgelink.guest.data
 import com.lodgelink.guest.BuildConfig
 import com.lodgelink.guest.model.ActivationError
 import com.lodgelink.guest.model.ActivationResult
+import com.lodgelink.guest.model.LodgeInfo
 import com.lodgelink.guest.model.QuickRequestStatus
 import com.lodgelink.guest.model.QuickRequestType
 import com.lodgelink.guest.model.StayCodeFormatter
@@ -115,6 +116,21 @@ object LodgeApiParser {
         }
     }
 
+    /** Parses GET /api/guest/lodge-info into a LodgeInfo, or null when the body is unusable. */
+    fun parseLodgeInfoResponse(statusCode: Int, rawBody: String): LodgeInfo? {
+        if (statusCode !in 200..299) return null
+        val root = runCatching { JSONObject(rawBody) }.getOrNull() ?: return null
+        val info = root.optJSONObject("lodgeInfo") ?: root
+        val lodgeName = info.optString("lodgeName", "").trim()
+        if (lodgeName.isEmpty()) return null
+        return LodgeInfo(
+            lodgeName = lodgeName,
+            wifiSsid = info.optString("wifiSsid", "").trim(),
+            receptionHours = info.optString("receptionHours", "").trim(),
+            helpText = info.optString("helpText", "").trim()
+        )
+    }
+
     fun parseRequestResponse(
         rawBody: String,
         fallbackTimeMillis: Long = System.currentTimeMillis()
@@ -183,7 +199,7 @@ object LodgeApiParser {
             .ifBlank { fallback?.wifiToken.orEmpty() }
             .trim()
         val wifiSsid = json.optString("wifiSsid", "")
-            .ifBlank { fallback?.wifiSsid ?: LodgeDefaults.DEFAULT_WIFI_SSID }
+            .ifBlank { fallback?.wifiSsid.orEmpty() }
             .trim()
 
         val checkInMillis = parseTimestampMillis(
@@ -329,6 +345,28 @@ class LodgeApiClient(
                 StayStatusResult.Error
             }
         }
+
+    suspend fun fetchLodgeInfo(): LodgeInfo? = withContext(Dispatchers.IO) {
+        val baseUrl = baseUrlProvider().trimEnd('/')
+        val request = Request.Builder()
+            .url("$baseUrl/api/guest/lodge-info")
+            .get()
+            .header("Accept", "application/json")
+            .build()
+
+        try {
+            httpClient.newCall(request).execute().use { response ->
+                LodgeApiParser.parseLodgeInfoResponse(
+                    statusCode = response.code,
+                    rawBody = response.body?.string().orEmpty()
+                )
+            }
+        } catch (_: IOException) {
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     suspend fun logout(guestToken: String) = withContext(Dispatchers.IO) {
         if (guestToken.isBlank()) return@withContext

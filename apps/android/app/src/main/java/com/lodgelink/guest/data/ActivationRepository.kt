@@ -16,21 +16,9 @@ interface ActivationGateway {
     fun disconnectSession()
     fun observeStayUpdates(): Flow<StayStatusResult>
     fun observeRequestUpdates(): Flow<Pair<QuickRequestType, QuickRequestStatus>>
-    fun getLodgeInfo(): LodgeInfo
+    suspend fun loadLodgeInfo(): LodgeInfo?
     fun submitQuickRequest(
         type: QuickRequestType,
         currentSession: StaySession? = null
     ): Flow<QuickRequestStatus>
-}
-
-object LodgeDefaults {
-    const val DEFAULT_WIFI_SSID = "LodgeLink-Guest"
-
-    val DEFAULT_LODGE_INFO = LodgeInfo(
-        lodgeName = "Whispering Pines Lodge",
-        breakfastHours = "07:30 – 10:30 in the Garden Dining Room",
-        checkoutTimeLabel = "11:00 IST (ask early for late checkout)",
-        wifiHelpText = "Join LodgeLink-Guest, then enter your Wi-Fi token on the login page.",
-        emergencyNote = "Reception desk is staffed 07:00 – 23:00 IST. Night duty manager is on call 24/7 via Call reception."
-    )
 }

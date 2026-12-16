@@ -75,7 +75,7 @@ class LiveLodgeEnvironment(
     override fun observeRequestUpdates(): Flow<Pair<QuickRequestType, QuickRequestStatus>> =
         socketWebRtcClient.observeRequestUpdates()
 
-    override fun getLodgeInfo(): LodgeInfo = LodgeDefaults.DEFAULT_LODGE_INFO
+    override suspend fun loadLodgeInfo(): LodgeInfo? = apiClient.fetchLodgeInfo()
 
     override fun submitQuickRequest(
         type: QuickRequestType,
