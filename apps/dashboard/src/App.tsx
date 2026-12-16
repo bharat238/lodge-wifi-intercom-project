@@ -13,12 +13,15 @@ import { authFetch } from './lib/staff-api.js';
 import { AdminView } from './components/AdminView.js';
 import { BookingDetailDrawer } from './components/BookingDetailDrawer.js';
 import { BrandMark } from './components/BrandMark.js';
+import { CallbacksView } from './components/CallbacksView.js';
 import { CallsView } from './components/CallsView.js';
 import { CheckInModal } from './components/CheckInModal.js';
 import { HistoryView } from './components/HistoryView.js';
 import { IncomingCallBar } from './components/IncomingCallBar.js';
+import { JobsView } from './components/JobsView.js';
 import { LoginView } from './components/LoginView.js';
 import { PasswordChangeView } from './components/PasswordChangeView.js';
+import { ReportsView } from './components/ReportsView.js';
 import { RequestsView } from './components/RequestsView.js';
 import { RoomsView } from './components/RoomsView.js';
 import type {
@@ -31,7 +34,7 @@ import type {
   TurnCredentials,
 } from './types.js';
 
-type NavTab = 'rooms' | 'requests' | 'calls' | 'history' | 'admin';
+type NavTab = 'rooms' | 'requests' | 'calls' | 'callbacks' | 'history' | 'reports' | 'jobs' | 'admin';
 
 function mapRooms(rooms: SharedRoomWithBooking[]): RoomWithBooking[] {
   return rooms.map((room) => ({
@@ -442,12 +445,15 @@ export default function App() {
     { id: 'rooms', label: 'Rooms' },
     { id: 'requests', label: 'Requests', badge: openRequestsCount },
     { id: 'calls', label: 'Calls', badge: missedCallsCount },
+    { id: 'callbacks', label: 'Callbacks' },
     { id: 'history', label: 'History' },
-    ...(user.role === 'admin'
-      ? [{ id: 'admin' as const, label: 'Admin' }]
-      : user.role === 'manager'
-        ? [{ id: 'history' as const, label: 'Reports & Jobs' }]
-        : []),
+    ...(user.role === 'manager' || user.role === 'admin'
+      ? [
+          { id: 'reports' as const, label: 'Reports' },
+          { id: 'jobs' as const, label: 'Jobs' },
+        ]
+      : []),
+    ...(user.role === 'admin' ? [{ id: 'admin' as const, label: 'Admin' }] : []),
   ];
 
   return (
@@ -549,6 +555,7 @@ export default function App() {
               onRetry={() => undefined}
             />
           )}
+          {activeTab === 'callbacks' && <CallbacksView />}
           {activeTab === 'history' && (
             <HistoryView
               user={user}
@@ -558,6 +565,10 @@ export default function App() {
               onSelectBooking={(bookingId) => setSelectedBookingId(bookingId)}
             />
           )}
+          {activeTab === 'reports' && (user.role === 'manager' || user.role === 'admin') && (
+            <ReportsView />
+          )}
+          {activeTab === 'jobs' && (user.role === 'manager' || user.role === 'admin') && <JobsView />}
           {activeTab === 'admin' && user.role === 'admin' && (
             <AdminView
               currentUser={user}

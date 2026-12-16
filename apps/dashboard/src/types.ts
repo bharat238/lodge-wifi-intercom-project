@@ -161,3 +161,48 @@ export interface TurnCredentials {
   credential: string;
   ttlSeconds: number;
 }
+
+export type JobKind = 'provision' | 'revocation';
+
+export interface JobItem {
+  id: string;
+  bookingId: string;
+  kind: JobKind;
+  status: string;
+  attempts: number;
+  lastError: string | null;
+  nextAttemptAt: string;
+  doneAt: string | null;
+  roomNumber: string;
+  guestName: string;
+}
+
+export interface CallbackItem {
+  id: string;
+  bookingId: string;
+  callId: string | null;
+  status: 'open' | 'done';
+  createdAt: string;
+  doneById: string | null;
+  roomNumber: string;
+  guestName: string;
+}
+
+export interface OccupancyReportRow {
+  date: string;
+  stays: number;
+  occupiedRoomNights: number;
+}
+
+export interface CallsReportRow {
+  date: string;
+  total: number;
+  missed: number;
+  avgAnswerSeconds: number | null;
+}
+
+export interface RequestsReportRow {
+  requestType: string;
+  total: number;
+  avgCompletionMinutes: number | null;
+}
