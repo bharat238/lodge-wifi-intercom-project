@@ -68,8 +68,57 @@ class EncryptedStayStorage(
     private val sessionFile: File
         get() = File(context.filesDir, SESSION_FILE_NAME)
 
+    private val deviceIdFile: File
+        get() = File(context.filesDir, DEVICE_ID_FILE_NAME)
+
     private val statePrefs
         get() = context.getSharedPreferences(STATE_PREFS_NAME, Context.MODE_PRIVATE)
+
+    /**
+     * Randomly generated install identifier, persisted encrypted-at-rest and stable across
+     * app restarts. Sent to the server on activation so it can enforce per-device limits.
+     */
+    @Synchronized
+    fun getOrCreateDeviceId(): String {
+        val existing = decryptFromFile(deviceIdFile)?.trim()
+        if (!existing.isNullOrEmpty()) return existing
+        val generated = java.util.UUID.randomUUID().toString()
+        encryptToFile(deviceIdFile, generated)
+        return generated
+    }
+
+    private fun encryptToFile(file: File, plaintext: String) {
+        val secretKey = keyProvider.getOrCreateSecretKey()
+        val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey)
+        val iv = cipher.iv
+        val ciphertext = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+
+        val payload = ByteArray(1 + iv.size + ciphertext.size)
+        payload[0] = iv.size.toByte()
+        System.arraycopy(iv, 0, payload, 1, iv.size)
+        System.arraycopy(ciphertext, 0, payload, 1 + iv.size, ciphertext.size)
+
+        file.writeBytes(payload)
+    }
+
+    private fun decryptFromFile(file: File): String? {
+        if (!file.exists()) return null
+        return runCatching {
+            val payload = file.readBytes()
+            if (payload.size < 2) return null
+            val ivLength = payload[0].toInt() and 0xFF
+            if (ivLength <= 0 || payload.size <= 1 + ivLength) return null
+
+            val iv = payload.copyOfRange(1, 1 + ivLength)
+            val ciphertext = payload.copyOfRange(1 + ivLength, payload.size)
+
+            val secretKey = keyProvider.getOrCreateSecretKey()
+            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
+        }.getOrNull()
+    }
 
     @Synchronized
     override fun saveSession(session: StaySession) {
@@ -208,6 +257,7 @@ class EncryptedStayStorage(
 
     companion object {
         private const val SESSION_FILE_NAME = "lodgelink_session.enc"
+        private const val DEVICE_ID_FILE_NAME = "lodgelink_device.enc"
         private const val STATE_PREFS_NAME = "lodgelink_state"
         private const val PREF_STAY_ENDED = "stay_ended"
         private const val PREF_LEGACY_ENDED_SUMMARY = "ended_summary"

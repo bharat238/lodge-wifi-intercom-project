@@ -1024,7 +1024,9 @@ async function authenticateGuest(
   appOrigin: string,
   timestamp: number,
 ): Promise<GuestSocketAuth> {
-  if (socket.handshake.headers.origin !== appOrigin) {
+  // Native Android clients send no Origin header; browsers always do. When a browser sends an
+  // Origin it must match exactly, so the web origin check is not weakened.
+  if (socket.handshake.headers.origin !== undefined && socket.handshake.headers.origin !== appOrigin) {
     throw handshakeError('UNAUTHORIZED', 'Guest socket origin is not allowed');
   }
   const parsedAuth = z
@@ -1057,7 +1059,9 @@ async function authenticateStaff(
   appOrigin: string,
   timestamp: number,
 ): Promise<StaffSocketAuth> {
-  if (socket.handshake.headers.origin !== appOrigin) {
+  // Native clients send no Origin header; browsers always do. When present it must match
+  // exactly, so the web origin check is not weakened.
+  if (socket.handshake.headers.origin !== undefined && socket.handshake.headers.origin !== appOrigin) {
     throw handshakeError('UNAUTHORIZED', 'Staff socket origin is not allowed');
   }
   const token = readCookie(socket.handshake.headers.cookie, STAFF_COOKIE);

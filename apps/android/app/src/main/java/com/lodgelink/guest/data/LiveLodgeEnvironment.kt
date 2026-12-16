@@ -21,7 +21,8 @@ import kotlinx.coroutines.flow.merge
 class LiveLodgeEnvironment(
     appContext: Context,
     private val baseUrlProvider: () -> String = { BuildConfig.BASE_URL.trimEnd('/') },
-    private val clockMillis: () -> Long = { System.currentTimeMillis() }
+    private val clockMillis: () -> Long = { System.currentTimeMillis() },
+    private val deviceIdProvider: () -> String = { java.util.UUID.randomUUID().toString() }
 ) : ActivationGateway, CallGateway {
 
     private val apiUnauthorisedUpdates = MutableSharedFlow<StayStatusResult>(extraBufferCapacity = 4)
@@ -41,7 +42,7 @@ class LiveLodgeEnvironment(
     )
 
     override suspend fun activate(rawCode: String): ActivationResult {
-        val result = apiClient.activate(rawCode)
+        val result = apiClient.activate(rawCode, deviceIdProvider())
         if (result is ActivationResult.Success) {
             socketWebRtcClient.connect(result.session.guestToken)
         }

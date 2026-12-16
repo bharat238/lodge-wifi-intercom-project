@@ -149,7 +149,7 @@ class LodgeSocketWebRtcClient(
             reconnection = true
         }
 
-        val newSocket = IO.socket(baseUrl, options)
+        val newSocket = IO.socket(guestNamespaceUrl(baseUrl), options)
         registerSocketListeners(newSocket)
         socket = newSocket
         newSocket.connect()
@@ -380,10 +380,14 @@ class LodgeSocketWebRtcClient(
 
             override fun onIceCandidate(candidate: IceCandidate?) {
                 if (candidate == null) return
-                val payload = JSONObject().apply {
+                // Server schema: { candidate: { candidate, sdpMid?, sdpMLineIndex? } }
+                val candidateJson = JSONObject().apply {
                     put("candidate", candidate.sdp)
                     put("sdpMid", candidate.sdpMid)
                     put("sdpMLineIndex", candidate.sdpMLineIndex)
+                }
+                val payload = JSONObject().apply {
+                    put("candidate", candidateJson)
                 }
                 socket?.emit("webrtc:ice", payload)
             }
@@ -591,5 +595,11 @@ class LodgeSocketWebRtcClient(
         private val webrtcInitialized = AtomicBoolean(false)
         private const val LOCAL_AUDIO_TRACK_ID = "lodgelink_audio"
         private const val LOCAL_STREAM_ID = "lodgelink_stream"
+
+        /**
+         * The guest app must join the `/guest` Socket.IO namespace. Connecting to the root
+         * namespace is rejected by the server with a FORBIDDEN handshake error.
+         */
+        internal fun guestNamespaceUrl(baseUrl: String): String = "${baseUrl.trimEnd('/')}/guest"
     }
 }

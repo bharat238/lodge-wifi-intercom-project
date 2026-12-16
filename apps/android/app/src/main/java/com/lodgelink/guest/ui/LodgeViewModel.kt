@@ -1090,7 +1090,8 @@ class LodgeViewModel(
                 lateinit var router: DebugGatewayRouter
                 val liveEnv = LiveLodgeEnvironment(
                     appContext = context,
-                    baseUrlProvider = { router.customBaseUrl.value }
+                    baseUrlProvider = { router.customBaseUrl.value },
+                    deviceIdProvider = { storage.getOrCreateDeviceId() }
                 )
                 val mockEnv = MockLodgeEnvironment(storage)
                 router = DebugGatewayRouter(liveEnvironment = liveEnv, mockEnvironment = mockEnv)
@@ -1106,7 +1107,8 @@ class LodgeViewModel(
             } else {
                 val liveEnv = LiveLodgeEnvironment(
                     appContext = context,
-                    baseUrlProvider = { BuildConfig.BASE_URL.trimEnd('/') }
+                    baseUrlProvider = { BuildConfig.BASE_URL.trimEnd('/') },
+                    deviceIdProvider = { storage.getOrCreateDeviceId() }
                 )
                 GatewayBundle(
                     storage = storage,

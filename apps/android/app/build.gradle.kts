@@ -41,10 +41,12 @@ android {
   }
 
   buildTypes {
+    // Release target host. Override with LODGELINK_BASE_URL; default is the lodge LAN host.
     val releaseBaseUrl = (System.getenv("LODGELINK_BASE_URL")?.takeIf { it.isNotBlank() }
-      ?: "https://lodge.lodgelink.in").trimEnd('/')
+      ?: "https://lodge.lan").trimEnd('/')
+    // Debug mirror only; still points at the lodge LAN host, never a hardcoded IP.
     val debugBaseUrl = (System.getenv("LODGELINK_DEBUG_BASE_URL")?.takeIf { it.isNotBlank() }
-      ?: "https://192.168.1.100").trimEnd('/')
+      ?: "https://lodge.lan").trimEnd('/')
 
     release {
       isCrunchPngs = false
@@ -71,6 +73,11 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+  }
+  // Share the monorepo guest contract fixtures with the Kotlin unit tests so the app and the
+  // server are validated against the exact same payloads.
+  sourceSets.getByName("test") {
+    resources.srcDirs("${rootProject.projectDir}/../../packages/shared/fixtures")
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {

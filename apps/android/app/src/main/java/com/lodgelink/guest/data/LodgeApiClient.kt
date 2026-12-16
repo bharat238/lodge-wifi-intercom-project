@@ -230,33 +230,37 @@ class LodgeApiClient(
     private val clockMillis: () -> Long = { System.currentTimeMillis() }
 ) {
 
-    suspend fun activate(rawCode: String): ActivationResult = withContext(Dispatchers.IO) {
-        val normalized = StayCodeFormatter.normalize(rawCode)
-        val codeHash = StayCodeFormatter.sha256Hex(normalized)
-        val baseUrl = baseUrlProvider().trimEnd('/')
-        val bodyJson = JSONObject().put("code", normalized).toString()
+    suspend fun activate(rawCode: String, deviceId: String): ActivationResult =
+        withContext(Dispatchers.IO) {
+            val normalized = StayCodeFormatter.normalize(rawCode)
+            val codeHash = StayCodeFormatter.sha256Hex(normalized)
+            val baseUrl = baseUrlProvider().trimEnd('/')
+            val bodyJson = JSONObject()
+                .put("code", normalized)
+                .put("deviceId", deviceId)
+                .toString()
 
-        val request = Request.Builder()
-            .url("$baseUrl/api/guest/activate")
-            .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
-            .header("Accept", "application/json")
-            .build()
+            val request = Request.Builder()
+                .url("$baseUrl/api/guest/activate")
+                .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+                .header("Accept", "application/json")
+                .build()
 
-        try {
-            httpClient.newCall(request).execute().use { response ->
-                val rawBody = response.body?.string().orEmpty()
-                LodgeApiParser.parseActivationResponse(
-                    statusCode = response.code,
-                    rawBody = rawBody,
-                    activationCodeHash = codeHash
-                )
+            try {
+                httpClient.newCall(request).execute().use { response ->
+                    val rawBody = response.body?.string().orEmpty()
+                    LodgeApiParser.parseActivationResponse(
+                        statusCode = response.code,
+                        rawBody = rawBody,
+                        activationCodeHash = codeHash
+                    )
+                }
+            } catch (_: IOException) {
+                ActivationResult.Failure(ActivationError.Offline)
+            } catch (_: Exception) {
+                ActivationResult.Failure(ActivationError.Generic)
             }
-        } catch (_: IOException) {
-            ActivationResult.Failure(ActivationError.Offline)
-        } catch (_: Exception) {
-            ActivationResult.Failure(ActivationError.Generic)
         }
-    }
 
     suspend fun checkStayStatus(currentSession: StaySession): StayStatusResult =
         withContext(Dispatchers.IO) {
