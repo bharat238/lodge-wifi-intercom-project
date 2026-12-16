@@ -120,6 +120,8 @@ export default function App() {
   const [roomsLoading, setRoomsLoading] = useState(true);
   const [roomsError, setRoomsError] = useState<string | null>(null);
   const [requests, setRequests] = useState<GuestRequestItem[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState(true);
+  const [requestsError, setRequestsError] = useState<string | null>(null);
   const [calls, setCalls] = useState<CallLogItem[]>([]);
   const [routerState, setRouterState] = useState<RouterStateItem | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
@@ -230,6 +232,32 @@ export default function App() {
     }
   }, []);
 
+  const fetchRequests = useCallback(async () => {
+    setRequestsLoading(true);
+    setRequestsError(null);
+    try {
+      const response = await authFetch('/api/requests');
+      if (!response.ok) {
+        if (response.status === 401) {
+          setSession(null);
+        }
+        throw new Error('Unable to load guest service requests.');
+      }
+      const payload = (await response.json()) as { requests: GuestRequestItem[] };
+      setRequests(payload.requests);
+    } catch (error) {
+      setRequestsError(
+        isServerUnavailable(error)
+          ? 'Cannot reach the LodgeLink server. Check the local network and retry.'
+          : error instanceof Error
+            ? error.message
+            : 'Unable to load guest service requests.',
+      );
+    } finally {
+      setRequestsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     api
@@ -241,6 +269,7 @@ export default function App() {
           void fetchRooms();
           void fetchRouterHealth();
           void fetchCalls();
+          void fetchRequests();
         }
       })
       .catch((error: unknown) => {
@@ -263,7 +292,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [fetchRooms, fetchRouterHealth, fetchCalls]);
+  }, [fetchRooms, fetchRouterHealth, fetchCalls, fetchRequests]);
 
   useEffect(() => {
     if (!session) return;
@@ -358,12 +387,13 @@ export default function App() {
       connection.disconnect();
       setSocket(null);
     };
-  }, [session, fetchCalls, fetchRooms]);
+  }, [session, fetchCalls, fetchRooms, fetchRequests]);
 
   async function handleLogout() {
     await api.logout().catch(() => undefined);
     setSession(null);
     setRooms([]);
+    setRequests([]);
     setIncomingCall(null);
     setActiveCall(null);
   }
@@ -504,10 +534,10 @@ export default function App() {
             <RequestsView
               requests={requests}
               rooms={rooms}
-              loading={false}
-              error={null}
-              onRetry={() => undefined}
-              onUpdated={() => undefined}
+              loading={requestsLoading}
+              error={requestsError}
+              onRetry={() => void fetchRequests()}
+              onUpdated={() => void fetchRequests()}
             />
           )}
           {activeTab === 'calls' && (

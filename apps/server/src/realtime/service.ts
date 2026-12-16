@@ -139,6 +139,7 @@ export interface RealtimeHub {
     errorCode?: string;
   }): void;
   notifyRequestCreated(payload: GuestRequestEventPayload): void;
+  notifyRequestUpdated(payload: GuestRequestEventPayload): void;
   notifyRouterStatus(payload: RouterStatusPayload): void;
   close(): Promise<void>;
   readonly unknownEventCount: number;
@@ -953,6 +954,12 @@ export function registerRealtimeServer(
       .emit(SOCKET_EVENTS.REQUEST_NEW, GuestRequestEventPayloadSchema.parse(payload));
   }
 
+  function notifyRequestUpdated(payload: GuestRequestEventPayload): void {
+    const parsed = GuestRequestEventPayloadSchema.parse(payload);
+    guestNamespace.to(`booking:${parsed.bookingId}`).emit(SOCKET_EVENTS.REQUEST_UPDATED, parsed);
+    staffNamespace.to('staff:all').emit(SOCKET_EVENTS.REQUEST_UPDATED, parsed);
+  }
+
   function notifyRouterStatus(payload: RouterStatusPayload): void {
     lastRouterStatus = RouterStatusPayloadSchema.parse(payload);
     staffNamespace.to('staff:all').emit(SOCKET_EVENTS.ROUTER_STATUS, lastRouterStatus);
@@ -991,6 +998,7 @@ export function registerRealtimeServer(
     notifyJobUpdated,
     notifyRevocationProgress,
     notifyRequestCreated,
+    notifyRequestUpdated,
     notifyRouterStatus,
     close: async () => {
       await new Promise<void>((resolve, reject) => {

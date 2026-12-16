@@ -3,6 +3,7 @@ import { createDrizzleAuthRepository } from './auth/repository.js';
 import { createDrizzleBookingRepository } from './bookings/repository.js';
 import { createDrizzleGuestRepository } from './guest/repository.js';
 import { createDrizzleRealtimeRepository } from './realtime/repository.js';
+import { createDrizzleRequestsRepository } from './requests/repository.js';
 import type { RealtimeHub } from './realtime/service.js';
 import { ConfigValidationError, loadConfig } from './config.js';
 import { createDatabaseClient } from './db/client.js';
@@ -40,6 +41,7 @@ async function start(): Promise<void> {
       repository: createDrizzleGuestRepository(database.db),
     },
     realtime: createDrizzleRealtimeRepository(database.db),
+    requests: createDrizzleRequestsRepository(database.db),
     onRealtimeHub: (hub) => {
       realtimeHub = hub;
     },

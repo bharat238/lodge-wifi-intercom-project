@@ -9,6 +9,8 @@ import type { GuestRepository } from './guest/repository.js';
 import { registerGuestRoutes } from './guest/routes.js';
 import { registerRealtimeServer, type RealtimeHub } from './realtime/service.js';
 import type { RealtimeRepository } from './realtime/repository.js';
+import type { RequestsRepository } from './requests/repository.js';
+import { registerRequestRoutes } from './requests/routes.js';
 import { FakeRouterGateway } from './router/fake.js';
 import { registerFakeRouterTestRoutes } from './router/test-routes.js';
 import type { RouterGateway } from './router/gateway.js';
@@ -24,6 +26,7 @@ interface BuildAppOptions {
     config: ServerConfig;
   };
   realtime?: RealtimeRepository;
+  requests?: RequestsRepository;
   onRealtimeHub?: (hub: RealtimeHub) => void;
   router?: RouterGateway;
   onClose?: () => Promise<void>;
@@ -67,6 +70,13 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
         ...staffGuards,
         config: options.auth.config,
         repository: options.bookings,
+        ...(realtimeHub ? { realtime: realtimeHub } : {}),
+      });
+    }
+    if (options.requests) {
+      registerRequestRoutes(app, {
+        ...staffGuards,
+        repository: options.requests,
         ...(realtimeHub ? { realtime: realtimeHub } : {}),
       });
     }
