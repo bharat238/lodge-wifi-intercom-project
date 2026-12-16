@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
-import { APP_NAME } from '@lodgelink/shared';
-import type { AuthMeResponse, RoomWithBooking as SharedRoomWithBooking } from '@lodgelink/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { APP_NAME, SOCKET_EVENTS } from '@lodgelink/shared';
+import type {
+  AuthMeResponse,
+  CallAcceptedPayload,
+  CallIncomingPayload,
+  GuestRequestEventPayload,
+  RoomWithBooking as SharedRoomWithBooking,
+} from '@lodgelink/shared';
+import { io, type Socket } from 'socket.io-client';
 import { ApiError, api, isServerUnavailable } from './api.js';
 import { authFetch } from './lib/staff-api.js';
 import { AdminView } from './components/AdminView.js';
@@ -77,6 +84,31 @@ function mapStaff(staff: AuthMeResponse): StaffUser {
   };
 }
 
+function mapEventRequest(payload: GuestRequestEventPayload): GuestRequestItem {
+  const createdAt = new Date(payload.request.createdAtMillis).toISOString();
+  return {
+    id: payload.request.id,
+    bookingId: payload.bookingId,
+    roomNumber: payload.roomLabel.replace(/^room\s*/i, '') || payload.roomLabel,
+    guestName: 'Guest',
+    requestType: payload.request.type,
+    note: '',
+    status: payload.request.status === 'CANCELLED' ? 'COMPLETED' : payload.request.status,
+    createdAt,
+    updatedAt: createdAt,
+  };
+}
+
+function upsertRequest(list: GuestRequestItem[], item: GuestRequestItem): GuestRequestItem[] {
+  const index = list.findIndex((entry) => entry.id === item.id);
+  if (index === -1) {
+    return [item, ...list];
+  }
+  const next = list.slice();
+  next[index] = { ...next[index], ...item };
+  return next;
+}
+
 export default function App() {
   const [darkMode, setDarkMode] = useState(
     () => window.localStorage.getItem('lodgelink_theme') === 'dark',
@@ -87,19 +119,25 @@ export default function App() {
   const [rooms, setRooms] = useState<RoomWithBooking[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(true);
   const [roomsError, setRoomsError] = useState<string | null>(null);
-  const [requests] = useState<GuestRequestItem[]>([]);
+  const [requests, setRequests] = useState<GuestRequestItem[]>([]);
   const [calls, setCalls] = useState<CallLogItem[]>([]);
   const [routerState, setRouterState] = useState<RouterStateItem | null>(null);
+  const [socket, setSocket] = useState<Socket | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('rooms');
   const [checkInRoomId, setCheckInRoomId] = useState<string | null | undefined>(undefined);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [incomingCall, setIncomingCall] = useState<IncomingCallEvent | null>(null);
+  const incomingCallRef = useRef<IncomingCallEvent | null>(null);
   const [activeCall, setActiveCall] = useState<{
     callId: string;
     roomNumber: string;
     guestName: string;
     turn: TurnCredentials;
   } | null>(null);
+
+  useEffect(() => {
+    incomingCallRef.current = incomingCall;
+  }, [incomingCall]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -232,6 +270,95 @@ export default function App() {
     const timer = window.setInterval(() => void fetchRouterHealth(), 15_000);
     return () => window.clearInterval(timer);
   }, [session, fetchRouterHealth]);
+
+  useEffect(() => {
+    if (!session || session.mustChangePassword) {
+      return;
+    }
+
+    const connection: Socket = io('/staff', {
+      path: '/socket.io',
+      withCredentials: true,
+      transports: ['websocket'],
+    });
+    setSocket(connection);
+
+    connection.on(SOCKET_EVENTS.CALL_INCOMING, (payload: CallIncomingPayload) => {
+      setIncomingCall({
+        callId: payload.callId,
+        bookingId: payload.bookingId,
+        roomNumber: payload.roomNumber,
+        guestName: payload.guestName,
+        startedAt: payload.startedAt,
+        timeoutSeconds: payload.ringSeconds ?? 30,
+      });
+    });
+
+    const clearCall = (callId: string) => {
+      setIncomingCall((current) => (current?.callId === callId ? null : current));
+    };
+
+    connection.on(SOCKET_EVENTS.CALL_TAKEN, (payload: { callId: string }) => clearCall(payload.callId));
+    connection.on(SOCKET_EVENTS.CALL_GONE, (payload: { callId: string }) => clearCall(payload.callId));
+    connection.on(SOCKET_EVENTS.CALL_DECLINED, (payload: { callId: string }) =>
+      clearCall(payload.callId),
+    );
+    connection.on(SOCKET_EVENTS.CALL_BUSY, (payload: { callId?: string }) => {
+      if (payload.callId) clearCall(payload.callId);
+    });
+
+    connection.on(SOCKET_EVENTS.CALL_ACCEPTED, (payload: CallAcceptedPayload) => {
+      const pending = incomingCallRef.current;
+      if (!pending || pending.callId !== payload.callId) return;
+      setActiveCall({
+        callId: payload.callId,
+        roomNumber: pending.roomNumber,
+        guestName: pending.guestName,
+        turn: {
+          urls: payload.turnUrls,
+          username: payload.turnUsername,
+          credential: payload.turnPassword,
+          ttlSeconds: payload.ttl,
+        },
+      });
+      setIncomingCall(null);
+    });
+
+    connection.on(SOCKET_EVENTS.CALL_ENDED, (payload: { callId: string }) => {
+      setActiveCall((current) => (current?.callId === payload.callId ? null : current));
+      clearCall(payload.callId);
+      void fetchCalls();
+    });
+
+    connection.on(
+      SOCKET_EVENTS.ROUTER_STATUS,
+      (payload: { ok: boolean; latencyMs: number | null; at: string }) => {
+        setRouterState({
+          id: 'router-live',
+          isOnline: payload.ok,
+          routerHost: 'lodge.lan',
+          ssid: '',
+          guestPortalBaseUrl: '',
+          lastReconcileAt: payload.at,
+          activeHotspotUsers: 0,
+          notes: payload.ok ? `Latency ${payload.latencyMs ?? 0} ms` : 'Router offline',
+        });
+      },
+    );
+
+    const applyRequest = (payload: GuestRequestEventPayload) => {
+      setRequests((current) => upsertRequest(current, mapEventRequest(payload)));
+    };
+    connection.on(SOCKET_EVENTS.REQUEST_NEW, applyRequest);
+    connection.on(SOCKET_EVENTS.REQUEST_UPDATED, applyRequest);
+    connection.on(SOCKET_EVENTS.BOOKING_UPDATED, () => void fetchRooms());
+    connection.on(SOCKET_EVENTS.JOB_UPDATED, () => void fetchRooms());
+
+    return () => {
+      connection.disconnect();
+      setSocket(null);
+    };
+  }, [session, fetchCalls, fetchRooms]);
 
   async function handleLogout() {
     await api.logout().catch(() => undefined);
@@ -428,7 +555,7 @@ export default function App() {
         />
       )}
       <IncomingCallBar
-        socket={null}
+        socket={socket}
         incomingCall={incomingCall}
         activeCall={activeCall}
         onClearCall={() => {

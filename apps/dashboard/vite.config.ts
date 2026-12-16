@@ -8,13 +8,16 @@ export default defineConfig({
   resolve: {
     alias: {
       'lucide-react': path.resolve(import.meta.dirname, 'src/shims/lucide-react.tsx'),
-      'socket.io-client': path.resolve(import.meta.dirname, 'src/shims/socket.io-client.ts'),
     },
   },
   server: {
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:3000',
+      },
+      '/socket.io': {
+        target: 'http://127.0.0.1:3000',
+        ws: true,
       },
     },
   },

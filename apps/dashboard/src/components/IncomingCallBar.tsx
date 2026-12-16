@@ -65,6 +65,8 @@ export const IncomingCallBar: React.FC<IncomingCallBarProps> = ({
       setElapsedSeconds((s) => s + 1);
     }, 1000);
 
+    const activeSocket = socket;
+
     async function setupPeer() {
       try {
         const pc = new RTCPeerConnection({
@@ -79,6 +81,66 @@ export const IncomingCallBar: React.FC<IncomingCallBarProps> = ({
         });
         peerRef.current = pc;
 
+        let ready = false;
+        let bufferedOffer: { callId: string; sdp: string } | null = null;
+        const bufferedIce: RTCIceCandidateInit[] = [];
+
+        pc.ontrack = (event) => {
+          if (audioRef.current && event.streams[0]) {
+            audioRef.current.srcObject = event.streams[0];
+          }
+        };
+
+        pc.onicecandidate = (event) => {
+          if (event.candidate) {
+            activeSocket.emit('webrtc:ice', {
+              callId: call.callId,
+              candidate: {
+                candidate: event.candidate.candidate,
+                sdpMid: event.candidate.sdpMid,
+                sdpMLineIndex: event.candidate.sdpMLineIndex,
+              },
+            });
+          }
+        };
+
+        pc.oniceconnectionstatechange = () => {
+          if (pc.iceConnectionState === 'connected') {
+            activeSocket.emit('call:connected', { callId: call.callId });
+          }
+        };
+
+        const handleOffer = async (payload: { callId: string; sdp: string }) => {
+          if (payload.callId !== call.callId) return;
+          if (!ready) {
+            bufferedOffer = payload;
+            return;
+          }
+          await pc.setRemoteDescription({ type: 'offer', sdp: payload.sdp });
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          activeSocket.emit('webrtc:answer', {
+            callId: call.callId,
+            sdp: answer.sdp ?? '',
+            type: 'answer',
+          });
+          for (const candidate of bufferedIce.splice(0)) {
+            await pc.addIceCandidate(candidate).catch(() => undefined);
+          }
+        };
+
+        const handleIce = async (payload: { callId: string; candidate: RTCIceCandidateInit }) => {
+          if (payload.callId !== call.callId) return;
+          if (!ready) {
+            bufferedIce.push(payload.candidate);
+            return;
+          }
+          await pc.addIceCandidate(payload.candidate).catch(() => undefined);
+        };
+
+        activeSocket.on('webrtc:offer', handleOffer as unknown as (...args: unknown[]) => void);
+        activeSocket.on('webrtc:ice', handleIce as unknown as (...args: unknown[]) => void);
+
         const stream = await requestMicAccess().catch(() => null);
         if (cancelled) {
           stream?.getTracks().forEach((t) => t.stop());
@@ -90,36 +152,12 @@ export const IncomingCallBar: React.FC<IncomingCallBarProps> = ({
           stream.getTracks().forEach((track) => pc.addTrack(track, stream));
         }
 
-        pc.ontrack = (event) => {
-          if (audioRef.current && event.streams[0]) {
-            audioRef.current.srcObject = event.streams[0];
-          }
-        };
-
-        pc.onicecandidate = (event) => {
-          if (event.candidate) {
-            socket?.emit('webrtc:ice', {
-              callId: call.callId,
-              candidate: event.candidate,
-            });
-          }
-        };
-
-        const handleOffer = async (payload: { callId: string; sdp: RTCSessionDescriptionInit }) => {
-          if (payload.callId !== call.callId) return;
-          await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          socket?.emit('webrtc:answer', { callId: call.callId, sdp: answer });
-        };
-
-        const handleIce = async (payload: { callId: string; candidate: RTCIceCandidateInit }) => {
-          if (payload.callId !== call.callId) return;
-          await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)).catch(() => undefined);
-        };
-
-        socket?.on('webrtc:offer', handleOffer as unknown as (...args: unknown[]) => void);
-        socket?.on('webrtc:ice', handleIce as unknown as (...args: unknown[]) => void);
+        ready = true;
+        if (bufferedOffer) {
+          const pending = bufferedOffer;
+          bufferedOffer = null;
+          await handleOffer(pending);
+        }
       } catch {
         // Fallback smoothly if mic/WebRTC device unavailable on test PC
       }

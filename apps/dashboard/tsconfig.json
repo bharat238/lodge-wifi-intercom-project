@@ -8,8 +8,7 @@
     "allowImportingTsExtensions": true,
     "baseUrl": ".",
     "paths": {
-      "lucide-react": ["src/shims/lucide-react.tsx"],
-      "socket.io-client": ["src/shims/socket.io-client.ts"]
+      "lucide-react": ["src/shims/lucide-react.tsx"]
     },
     "noEmit": true
   },
