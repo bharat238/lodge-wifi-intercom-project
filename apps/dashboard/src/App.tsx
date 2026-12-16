@@ -310,7 +310,7 @@ export default function App() {
       withCredentials: true,
       transports: ['websocket'],
     });
-    setSocket(connection);
+    queueMicrotask(() => setSocket(connection));
 
     connection.on(SOCKET_EVENTS.CALL_INCOMING, (payload: CallIncomingPayload) => {
       setIncomingCall({

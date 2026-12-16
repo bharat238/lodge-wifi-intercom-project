@@ -59,8 +59,8 @@ function makeRequest(status: StaffRequestRecord['request']['status']): StaffRequ
 }
 
 function createFixture(role: StaffUser['role'] = 'receptionist') {
-  let timestamp = nowStart;
-  let staff = makeStaff(role);
+  const timestamp = nowStart;
+  const staff = makeStaff(role);
   let session: AuthSession | null = null;
   let storedTokenHash: Buffer | null = null;
   let records: StaffRequestRecord[] = [makeRequest('requested')];

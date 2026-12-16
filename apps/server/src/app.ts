@@ -11,6 +11,8 @@ import { registerRealtimeServer, type RealtimeHub } from './realtime/service.js'
 import type { RealtimeRepository } from './realtime/repository.js';
 import type { RequestsRepository } from './requests/repository.js';
 import { registerRequestRoutes } from './requests/routes.js';
+import type { StaffRepository } from './staff/repository.js';
+import { registerStaffRoutes } from './staff/routes.js';
 import { FakeRouterGateway } from './router/fake.js';
 import { registerFakeRouterTestRoutes } from './router/test-routes.js';
 import type { RouterGateway } from './router/gateway.js';
@@ -27,6 +29,7 @@ interface BuildAppOptions {
   };
   realtime?: RealtimeRepository;
   requests?: RequestsRepository;
+  staff?: StaffRepository;
   onRealtimeHub?: (hub: RealtimeHub) => void;
   router?: RouterGateway;
   onClose?: () => Promise<void>;
@@ -78,6 +81,12 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
         ...staffGuards,
         repository: options.requests,
         ...(realtimeHub ? { realtime: realtimeHub } : {}),
+      });
+    }
+    if (options.staff) {
+      registerStaffRoutes(app, {
+        ...staffGuards,
+        repository: options.staff,
       });
     }
     const router = options.router;
