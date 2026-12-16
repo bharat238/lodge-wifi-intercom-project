@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseConfig } from '../src/config.js';
+import { parseConfig, type ServerConfig } from '../src/config.js';
 import { registerAuthRoutes, roleAllowsMinimum } from '../src/auth/routes.js';
 import type {
   AuthRepository,
@@ -17,6 +17,15 @@ const config = parseConfig({
   TOKEN_ENC_KEY_1: Buffer.alloc(32, 1).toString('base64'),
   SESSION_PEPPER: Buffer.alloc(32, 2).toString('base64'),
   TURN_SECRET: Buffer.alloc(32, 3).toString('hex'),
+});
+
+const productionConfig = parseConfig({
+  NODE_ENV: 'production',
+  DATABASE_URL: 'postgresql://lodgelink:local-test-password@localhost:5432/lodgelink',
+  TOKEN_ENC_KEY_1: Buffer.alloc(32, 1).toString('base64'),
+  SESSION_PEPPER: Buffer.alloc(32, 2).toString('base64'),
+  TURN_SECRET: Buffer.alloc(32, 3).toString('hex'),
+  ALLOW_FAKE_ROUTER: 'true',
 });
 
 function makeStaff(overrides: Partial<StaffUser> = {}): StaffUser {
@@ -44,6 +53,7 @@ function makeStaff(overrides: Partial<StaffUser> = {}): StaffUser {
 function createFixture(
   role: StaffUser['role'] = 'receptionist',
   overrides: Partial<StaffUser> = {},
+  routeConfig: ServerConfig = config,
 ) {
   let timestamp = nowStart;
   let staff = makeStaff({ role, ...overrides });
@@ -120,7 +130,7 @@ function createFixture(
 
   registerAuthRoutes(app, {
     repository,
-    config,
+    config: routeConfig,
     now: () => timestamp,
     hashPassword: async (password) => `hashed:${password}`,
     verifyPassword: async (password, passwordHash) => passwordHash === `hashed:${password}`,
@@ -274,7 +284,7 @@ describe('staff authentication', () => {
 
   it('requires TOTP for an administrator and verifies enabled TOTP during login', async () => {
     const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
-    const missingTotp = createFixture('admin', { mustChangePassword: false });
+    const missingTotp = createFixture('admin', { mustChangePassword: false }, productionConfig);
     fixtures.push(missingTotp);
     const required = await login(missingTotp.app);
     expect(required.statusCode).toBe(401);
@@ -292,6 +302,13 @@ describe('staff authentication', () => {
     const code = totpCode(secret, Math.floor(nowStart / 30_000));
     const accepted = await login(enabledTotp.app, '127.0.0.1', code);
     expect(accepted.statusCode).toBe(200);
+  });
+
+  it('allows an administrator without TOTP when running local development', async () => {
+    const fixture = createFixture('admin', { mustChangePassword: false });
+    fixtures.push(fixture);
+    const response = await login(fixture.app);
+    expect(response.statusCode).toBe(200);
   });
 
   it('enrolls a receptionist TOTP secret and enables it after code verification', async () => {

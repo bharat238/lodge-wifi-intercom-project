@@ -244,7 +244,14 @@ export function registerAuthRoutes(
       return;
     }
 
-    if (staff.role === 'admin' && !staff.totpEnabled && !staff.mustChangePassword) {
+    // Administrators must have TOTP in production. Local development may run an
+    // administrator without an authenticator so the dashboard can be exercised offline.
+    if (
+      config.nodeEnv === 'production' &&
+      staff.role === 'admin' &&
+      !staff.totpEnabled &&
+      !staff.mustChangePassword
+    ) {
       sendError(reply, 401, 'TOTP_REQUIRED', 'Administrator TOTP must be enabled');
       return;
     }
