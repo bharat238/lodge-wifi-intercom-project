@@ -437,14 +437,22 @@ export function registerAuthRoutes(
   return { authenticate, requireCsrf };
 }
 
-function publicStaff(
-  staff: StaffUser,
-): Pick<StaffUser, 'id' | 'username' | 'displayName' | 'role'> {
+function publicStaff(staff: StaffUser): Pick<
+  StaffUser,
+  'id' | 'username' | 'displayName' | 'role'
+> & {
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+} {
   return {
     id: staff.id,
     username: staff.username,
     displayName: staff.displayName,
     role: staff.role,
+    active: staff.isActive,
+    createdAt: staff.createdAt.toISOString(),
+    updatedAt: staff.updatedAt.toISOString(),
   };
 }
 

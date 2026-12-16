@@ -180,6 +180,9 @@ describe('staff authentication', () => {
       username: 'reception',
       displayName: 'Front Desk',
       role: 'receptionist',
+      active: true,
+      createdAt: expect.any(String),
+      updatedAt: expect.any(String),
     });
     expect(response.json().csrfToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(setCookie).toContain('ll_sid=');
