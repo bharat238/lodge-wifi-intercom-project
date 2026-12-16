@@ -13,6 +13,8 @@ import type { RequestsRepository } from './requests/repository.js';
 import { registerRequestRoutes } from './requests/routes.js';
 import type { StaffRepository } from './staff/repository.js';
 import { registerStaffRoutes } from './staff/routes.js';
+import type { ReportsRepository } from './reports/repository.js';
+import { registerReportsRoutes } from './reports/routes.js';
 import { FakeRouterGateway } from './router/fake.js';
 import { registerFakeRouterTestRoutes } from './router/test-routes.js';
 import type { RouterGateway } from './router/gateway.js';
@@ -30,6 +32,7 @@ interface BuildAppOptions {
   realtime?: RealtimeRepository;
   requests?: RequestsRepository;
   staff?: StaffRepository;
+  reports?: ReportsRepository;
   onRealtimeHub?: (hub: RealtimeHub) => void;
   router?: RouterGateway;
   onClose?: () => Promise<void>;
@@ -87,6 +90,12 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
       registerStaffRoutes(app, {
         ...staffGuards,
         repository: options.staff,
+      });
+    }
+    if (options.reports) {
+      registerReportsRoutes(app, {
+        ...staffGuards,
+        repository: options.reports,
       });
     }
     const router = options.router;
