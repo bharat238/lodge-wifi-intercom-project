@@ -1,0 +1,13 @@
+{
+  "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "session": {
+    "roomLabel": "Room 101",
+    "guestName": "A. Naik",
+    "wifiToken": "7KQ4M9TXP2",
+    "wifiSsid": "Lodge Guest",
+    "checkInTimeMillis": 1796890800000,
+    "validTillMillis": 1796967000000,
+    "captivePortalUrl": "http://lodge.lan/login"
+  },
+  "serverTime": 1796890800000
+}

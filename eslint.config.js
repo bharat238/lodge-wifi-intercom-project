@@ -6,7 +6,14 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', '**/.vitest/**'],
+    ignores: [
+      '**/dist/**',
+      '**/node_modules/**',
+      '**/coverage/**',
+      '**/.vitest/**',
+      'lodgelink-reception/**',
+      'lodgelink-apk/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.strict,

@@ -1,0 +1,6 @@
+{
+  "name": "LodgeLink Reception",
+  "description": "LodgeLink Reception & Admin Dashboard for Magvig, Kumta — Room check-in, Wi-Fi provisioning, guest requests, intercom calls, and router verification.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

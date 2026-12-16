@@ -1,0 +1,2 @@
+ALTER TABLE "audit_log" ALTER COLUMN "entity_type" SET NOT NULL;--> statement-breakpoint
+ALTER TABLE "bookings" ADD CONSTRAINT "bookings_activation_expiry_matches_checkout_check" CHECK ("bookings"."activation_expires_at" = "bookings"."check_out_at");

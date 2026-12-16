@@ -9,9 +9,18 @@ import {
   CallIncomingPayloadSchema,
   CallRejectPayloadSchema,
   CallRequestPayloadSchema,
+  CallLoggedPayloadSchema,
+  CallTakenPayloadSchema,
+  CallbackNewPayloadSchema,
+  CallbackQueuedPayloadSchema,
+  GuestRequestEventPayloadSchema,
+  JobUpdatedPayloadSchema,
   RouterStatusPayloadSchema,
   SOCKET_EVENTS,
+  SocketErrorPayloadSchema,
+  StayUpdatedPayloadSchema,
   WebRtcIcePayloadSchema,
+  WebRtcRelayPayloadSchema,
   WebRtcSdpPayloadSchema,
   mockData,
 } from '../src/index.js';
@@ -23,18 +32,65 @@ describe('Socket.IO contract schemas', () => {
       'call:cancel',
       'call:accept',
       'call:reject',
+      'call:callback',
+      'call:connected',
       'call:end',
       'webrtc:offer',
       'webrtc:answer',
       'webrtc:ice',
       'call:incoming',
+      'call:ringing',
       'call:accepted',
       'call:declined',
       'call:busy',
+      'call:gone',
+      'call:taken',
       'call:ended',
+      'call:logged',
+      'callback:queued',
+      'callback:new',
       'booking:revoked',
       'router:status',
+      'socket:error',
+      'stay:updated',
+      'booking:updated',
+      'job:updated',
+      'request:new',
+      'request:updated',
     ]);
+  });
+
+  it('validates server relay and stay lifecycle payloads', () => {
+    expect(
+      WebRtcRelayPayloadSchema.parse({
+        callId: mockData.socket.callId.callId,
+        sdp: 'v=0',
+        type: 'offer',
+      }),
+    ).toEqual({
+      callId: mockData.socket.callId.callId,
+      sdp: 'v=0',
+      type: 'offer',
+    });
+    expect(
+      StayUpdatedPayloadSchema.parse({
+        checkOutAt: '2026-03-01T10:00:00.000Z',
+        validTillMillis: 1_772_358_000_000,
+        serverTime: 1_772_000_000_000,
+      }).validTillMillis,
+    ).toBe(1_772_358_000_000);
+    expect(
+      SocketErrorPayloadSchema.safeParse({
+        code: 'UNAUTHORIZED',
+        message: 'Session expired',
+      }).success,
+    ).toBe(true);
+    expect(
+      SocketErrorPayloadSchema.safeParse({
+        code: 'INTERNAL_ERROR',
+        message: 'Request failed',
+      }).success,
+    ).toBe(true);
   });
 
   it('accepts all exported socket mock payloads', () => {
@@ -73,6 +129,56 @@ describe('Socket.IO contract schemas', () => {
     expect(RouterStatusPayloadSchema.parse(mockData.socket.routerStatus)).toEqual(
       mockData.socket.routerStatus,
     );
+    expect(
+      CallLoggedPayloadSchema.safeParse({
+        call: {
+          id: mockData.socket.callId.callId,
+          bookingId: mockData.common.idParam.id,
+          roomNumber: '101',
+          state: 'ended',
+          outcome: 'missed',
+          startedAt: '2026-03-01T09:00:00.000Z',
+          answeredAt: null,
+          endedAt: '2026-03-01T09:00:30.000Z',
+          durationSeconds: null,
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      CallTakenPayloadSchema.safeParse({
+        callId: mockData.socket.callId.callId,
+        by: 'Reception',
+      }).success,
+    ).toBe(true);
+    expect(CallbackQueuedPayloadSchema.safeParse({}).success).toBe(true);
+    expect(
+      CallbackNewPayloadSchema.safeParse({
+        id: mockData.socket.callId.callId,
+        roomLabel: 'Room 101',
+        at: '2026-03-01T09:00:00.000Z',
+      }).success,
+    ).toBe(true);
+    expect(
+      GuestRequestEventPayloadSchema.safeParse({
+        bookingId: mockData.common.idParam.id,
+        roomLabel: 'Room 101',
+        request: {
+          id: mockData.socket.callId.callId,
+          type: 'WATER_BOTTLE',
+          status: 'PENDING',
+          createdAtMillis: 1_772_000_000_000,
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      JobUpdatedPayloadSchema.safeParse({
+        bookingId: mockData.common.idParam.id,
+        jobId: mockData.socket.callId.callId,
+        kind: 'revocation',
+        status: 'verifying',
+        steps: [],
+      }).success,
+    ).toBe(true);
   });
 
   it('rejects invalid or tampered socket payloads', () => {

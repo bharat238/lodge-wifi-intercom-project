@@ -1,0 +1,20 @@
+{
+  "session": {
+    "roomLabel": "Room 101",
+    "guestName": "A. Naik",
+    "wifiToken": "7KQ4M9TXP2",
+    "wifiSsid": "Lodge Guest",
+    "checkInTimeMillis": 1796890800000,
+    "validTillMillis": 1796967000000,
+    "captivePortalUrl": "http://lodge.lan/login"
+  },
+  "requests": [
+    {
+      "id": "99999999-9999-4999-8999-999999999999",
+      "type": "WATER_BOTTLE",
+      "status": "PENDING",
+      "createdAtMillis": 1796890800000
+    }
+  ],
+  "serverTime": 1796890800000
+}

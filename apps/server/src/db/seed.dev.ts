@@ -16,19 +16,27 @@ export const DEFAULT_SEED_ROOMS = [
   '205',
 ] as const;
 
+export function assertDevelopmentSeedAllowed(): void {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Development room seeds are disabled in production');
+  }
+}
+
 /** Seed initial lodge rooms idempotently without creating any guest or booking rows. */
 export async function seedRooms(
   db: AppDatabase,
   roomNumbers: readonly string[] = DEFAULT_SEED_ROOMS,
 ): Promise<number> {
+  assertDevelopmentSeedAllowed();
+
   if (roomNumbers.length === 0) {
     return 0;
   }
 
   const inserted = await db
     .insert(rooms)
-    .values(roomNumbers.map((number) => ({ number, active: true })))
-    .onConflictDoNothing({ target: rooms.number })
+    .values(roomNumbers.map((roomNumber) => ({ roomNumber, isActive: true })))
+    .onConflictDoNothing({ target: rooms.roomNumber })
     .returning({ id: rooms.id });
 
   return inserted.length;

@@ -4,6 +4,13 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
     "types": ["vite/client"],
+    "ignoreDeprecations": "6.0",
+    "allowImportingTsExtensions": true,
+    "baseUrl": ".",
+    "paths": {
+      "lucide-react": ["src/shims/lucide-react.tsx"],
+      "socket.io-client": ["src/shims/socket.io-client.ts"]
+    },
     "noEmit": true
   },
   "include": ["src", "vite.config.ts"]
