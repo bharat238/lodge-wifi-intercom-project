@@ -2,7 +2,12 @@ import Fastify from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/config.js';
 import { registerAuthRoutes } from '../src/auth/routes.js';
-import type { AuthRepository, AuthSession, NewStaffSession, StaffUser } from '../src/auth/repository.js';
+import type {
+  AuthRepository,
+  AuthSession,
+  NewStaffSession,
+  StaffUser,
+} from '../src/auth/repository.js';
 import { registerRequestRoutes } from '../src/requests/routes.js';
 import type { RequestsRepository, StaffRequestRecord } from '../src/requests/repository.js';
 

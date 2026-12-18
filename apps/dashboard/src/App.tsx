@@ -34,7 +34,8 @@ import type {
   TurnCredentials,
 } from './types.js';
 
-type NavTab = 'rooms' | 'requests' | 'calls' | 'callbacks' | 'history' | 'reports' | 'jobs' | 'admin';
+type NavTab =
+  'rooms' | 'requests' | 'calls' | 'callbacks' | 'history' | 'reports' | 'jobs' | 'admin';
 
 function mapRooms(rooms: SharedRoomWithBooking[]): RoomWithBooking[] {
   return rooms.map((room) => ({
@@ -330,8 +331,12 @@ export default function App() {
       setIncomingCall((current) => (current?.callId === callId ? null : current));
     };
 
-    connection.on(SOCKET_EVENTS.CALL_TAKEN, (payload: { callId: string }) => clearCall(payload.callId));
-    connection.on(SOCKET_EVENTS.CALL_GONE, (payload: { callId: string }) => clearCall(payload.callId));
+    connection.on(SOCKET_EVENTS.CALL_TAKEN, (payload: { callId: string }) =>
+      clearCall(payload.callId),
+    );
+    connection.on(SOCKET_EVENTS.CALL_GONE, (payload: { callId: string }) =>
+      clearCall(payload.callId),
+    );
     connection.on(SOCKET_EVENTS.CALL_DECLINED, (payload: { callId: string }) =>
       clearCall(payload.callId),
     );
@@ -568,7 +573,9 @@ export default function App() {
           {activeTab === 'reports' && (user.role === 'manager' || user.role === 'admin') && (
             <ReportsView />
           )}
-          {activeTab === 'jobs' && (user.role === 'manager' || user.role === 'admin') && <JobsView />}
+          {activeTab === 'jobs' && (user.role === 'manager' || user.role === 'admin') && (
+            <JobsView />
+          )}
           {activeTab === 'admin' && user.role === 'admin' && (
             <AdminView
               currentUser={user}

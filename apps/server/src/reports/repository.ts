@@ -98,8 +98,7 @@ export function createDrizzleReportsRepository(db: AppDatabase): ReportsReposito
         logs: rows.map((row) => ({
           id: String(row.id),
           actorUserId: row.actorId ?? null,
-          actorName:
-            row.actorName ?? FALLBACK_ACTOR_NAMES[row.actorType] ?? row.actorType,
+          actorName: row.actorName ?? FALLBACK_ACTOR_NAMES[row.actorType] ?? row.actorType,
           actorRole: row.actorRole ?? row.actorType,
           action: row.action,
           targetType: row.entityType,

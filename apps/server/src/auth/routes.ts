@@ -314,10 +314,7 @@ export function registerAuthRoutes(
       }
       await repository.revokeSession(context.sessionId, new Date(now()));
       dependencies.realtime?.revokeStaffSession(context.sessionId);
-      reply.header(
-        'set-cookie',
-        `${COOKIE_NAME}=; Max-Age=0; ${sessionCookieAttributes(config)}`,
-      );
+      reply.header('set-cookie', `${COOKIE_NAME}=; Max-Age=0; ${sessionCookieAttributes(config)}`);
       return reply.code(204).send();
     },
   );

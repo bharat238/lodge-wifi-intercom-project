@@ -1,6 +1,13 @@
 import { and, count, desc, eq, isNull } from 'drizzle-orm';
 import type { AppDatabase } from '../db/client.js';
-import { auditLog, bookings, rooms, routerSessions, staffSessions, staffUsers } from '../db/schema.js';
+import {
+  auditLog,
+  bookings,
+  rooms,
+  routerSessions,
+  staffSessions,
+  staffUsers,
+} from '../db/schema.js';
 import type { StaffUser } from '../auth/repository.js';
 
 export type StaffRoleName = StaffUser['role'];

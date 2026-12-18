@@ -61,7 +61,12 @@ export function registerStaffRoutes(
   app.post('/api/staff', { preHandler: adminMutator }, async (request, reply) => {
     const parsed = createStaffBodySchema.safeParse(request.body);
     if (!parsed.success) {
-      sendError(reply, 422, 'VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid staff details');
+      sendError(
+        reply,
+        422,
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message ?? 'Invalid staff details',
+      );
       return;
     }
     const actor = request.staffAuth?.staff;
@@ -96,7 +101,12 @@ export function registerStaffRoutes(
     }
     const parsedBody = updateStaffBodySchema.safeParse(request.body);
     if (!parsedBody.success) {
-      sendError(reply, 422, 'VALIDATION_ERROR', parsedBody.error.issues[0]?.message ?? 'Invalid staff update');
+      sendError(
+        reply,
+        422,
+        'VALIDATION_ERROR',
+        parsedBody.error.issues[0]?.message ?? 'Invalid staff update',
+      );
       return;
     }
     const actor = request.staffAuth?.staff;
@@ -197,11 +207,6 @@ function toSessionView(row: NetworkSessionRecord) {
   };
 }
 
-function sendError(
-  reply: FastifyReply,
-  statusCode: number,
-  code: string,
-  message: string,
-): void {
+function sendError(reply: FastifyReply, statusCode: number, code: string, message: string): void {
   reply.code(statusCode).send({ error: { code, message } });
 }

@@ -1,5 +1,10 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { IdParamSchema, z, toGuestRequestApiKey, type GuestRequestEventPayload } from '@lodgelink/shared';
+import {
+  IdParamSchema,
+  z,
+  toGuestRequestApiKey,
+  type GuestRequestEventPayload,
+} from '@lodgelink/shared';
 import { requireStaffRole, type StaffRouteGuards } from '../auth/routes.js';
 import type {
   GuestRequestRecord,
@@ -107,11 +112,6 @@ function toRequestEvent(row: StaffRequestRecord): GuestRequestEventPayload {
   };
 }
 
-function sendError(
-  reply: FastifyReply,
-  statusCode: number,
-  code: string,
-  message: string,
-): void {
+function sendError(reply: FastifyReply, statusCode: number, code: string, message: string): void {
   reply.code(statusCode).send({ error: { code, message } });
 }

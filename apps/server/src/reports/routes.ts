@@ -92,7 +92,11 @@ export function registerReportsRoutes(
   });
 }
 
-function resolveRange(to: string | undefined, from: string | undefined, nowMs: number): {
+function resolveRange(
+  to: string | undefined,
+  from: string | undefined,
+  nowMs: number,
+): {
   from: Date;
   to: Date;
 } {
@@ -166,11 +170,6 @@ function maskPhone(phone: string): string {
   return digits.length <= 4 ? '****' : `******${digits.slice(-4)}`;
 }
 
-function sendError(
-  reply: FastifyReply,
-  statusCode: number,
-  code: string,
-  message: string,
-): void {
+function sendError(reply: FastifyReply, statusCode: number, code: string, message: string): void {
   reply.code(statusCode).send({ error: { code, message } });
 }

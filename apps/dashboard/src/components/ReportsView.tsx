@@ -243,9 +243,7 @@ export const ReportsView: React.FC = () => {
                     <td className="py-3 px-4 text-right font-mono-tabular tnum">{row.total}</td>
                     <td className="py-3 px-4 text-right font-mono-tabular tnum">{row.missed}</td>
                     <td className="py-3 px-4 text-right font-mono-tabular tnum">
-                      {row.avgAnswerSeconds === null
-                        ? '—'
-                        : `${Math.round(row.avgAnswerSeconds)}s`}
+                      {row.avgAnswerSeconds === null ? '—' : `${Math.round(row.avgAnswerSeconds)}s`}
                     </td>
                   </tr>
                 ))}

@@ -40,24 +40,28 @@ export function registerOpsRoutes(app: FastifyInstance, dependencies: OpsRouteDe
     return { jobs: jobs.slice(0, DEFAULT_JOBS).map(toJobView) };
   });
 
-  app.post('/api/health/router/retry/:bookingId', { preHandler: managerMutator }, async (request, reply) => {
-    const parsedParams = retryParamsSchema.safeParse(request.params);
-    if (!parsedParams.success) {
-      sendError(reply, 422, 'VALIDATION_ERROR', 'Invalid booking identifier');
-      return;
-    }
-    const actor = request.staffAuth?.staff;
-    if (!actor) {
-      sendError(reply, 401, 'UNAUTHENTICATED', 'Staff session required');
-      return;
-    }
-    const job = await repository.retryJob(parsedParams.data.bookingId, actor.id, new Date(now()));
-    if (!job) {
-      sendError(reply, 404, 'NOT_FOUND', 'No retryable job exists for this booking');
-      return;
-    }
-    return { job: toJobView(job) };
-  });
+  app.post(
+    '/api/health/router/retry/:bookingId',
+    { preHandler: managerMutator },
+    async (request, reply) => {
+      const parsedParams = retryParamsSchema.safeParse(request.params);
+      if (!parsedParams.success) {
+        sendError(reply, 422, 'VALIDATION_ERROR', 'Invalid booking identifier');
+        return;
+      }
+      const actor = request.staffAuth?.staff;
+      if (!actor) {
+        sendError(reply, 401, 'UNAUTHENTICATED', 'Staff session required');
+        return;
+      }
+      const job = await repository.retryJob(parsedParams.data.bookingId, actor.id, new Date(now()));
+      if (!job) {
+        sendError(reply, 404, 'NOT_FOUND', 'No retryable job exists for this booking');
+        return;
+      }
+      return { job: toJobView(job) };
+    },
+  );
 
   app.get('/api/callbacks', { preHandler: reader }, async () => {
     const callbacks = await repository.listCallbacks(MAX_CALLBACKS);
@@ -121,11 +125,6 @@ function toCallbackView(callback: CallbackRecord) {
   };
 }
 
-function sendError(
-  reply: FastifyReply,
-  statusCode: number,
-  code: string,
-  message: string,
-): void {
+function sendError(reply: FastifyReply, statusCode: number, code: string, message: string): void {
   reply.code(statusCode).send({ error: { code, message } });
 }
