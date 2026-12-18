@@ -20,14 +20,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class MockCallOutcome {
-    ACCEPT,
-    DECLINE,
-    BUSY,
-    NO_ANSWER,
-    RECONNECTING
-}
-
 object MockLodgeData {
     const val MOCK_LODGE_NAME = "Demo Lodge"
     const val MOCK_ROOM = "Room 101"

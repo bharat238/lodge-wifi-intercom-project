@@ -58,16 +58,6 @@
                     android:scheme="lodgelink" />
             </intent-filter>
 
-            <!-- App Link for https://get.lodgelink.in/s#CODE -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:host="${appLinkHost}"
-                    android:pathPrefix="/s"
-                    android:scheme="https" />
-            </intent-filter>
         </activity>
 
         <service

@@ -17,3 +17,11 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+# Never commit signing material or build artifacts.
+*.jks
+*.keystore
+*.apk
+*.aab
+# The lodge CA placeholder must be committed so a clean checkout can build (the root
+# .gitignore ignores *.pem). It is a public certificate placeholder, never a private key.
+!app/src/main/res/raw/lodge_ca.pem
