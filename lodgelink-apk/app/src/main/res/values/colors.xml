@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="lodge_primary">#141413</color>
-    <color name="lodge_background">#F9F8F6</color>
-    <color name="lodge_background_dark">#0E0F11</color>
-    <color name="lodge_surface">#FFFFFF</color>
-    <color name="lodge_ink">#141413</color>
-</resources>

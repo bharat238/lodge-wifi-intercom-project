@@ -5,7 +5,6 @@ coverage
 pnpm-lock.yaml
 apps/server/drizzle/
 apps/android/
-lodgelink-apk/
 docs/
 .trae/
 AGENTS.md

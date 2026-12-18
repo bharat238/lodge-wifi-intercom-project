@@ -1,6 +1,0 @@
-{
-  "name": "LodgeLink",
-  "description": "Guest app for activating a lodge stay, viewing your room and WiFi token, and calling reception.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
