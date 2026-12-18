@@ -353,6 +353,16 @@ describe('APK release routes', () => {
     );
     expect(download.rawPayload).toEqual(apkBytes);
 
+    const aliasInfo = await app.inject({ method: 'GET', url: '/download/info' });
+    expect(aliasInfo.statusCode).toBe(200);
+    expect(aliasInfo.json()).toMatchObject({
+      downloadUrl: '/download/latest.apk',
+      caUrl: '/download/lodge-ca.crt',
+    });
+    const aliasDownload = await app.inject({ method: 'GET', url: '/download/latest.apk' });
+    expect(aliasDownload.statusCode).toBe(200);
+    expect(aliasDownload.rawPayload).toEqual(apkBytes);
+
     await writeFile(join(storageDir, 'lodgelink-7.apk'), Buffer.from('tampered'));
     const tampered = await app.inject({ method: 'GET', url: '/api/download/latest.apk' });
     expect(tampered.statusCode).toBe(503);

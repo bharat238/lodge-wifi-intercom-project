@@ -1,0 +1,34 @@
+{
+	# internal CA for lodge.lan
+	local_certs
+}
+
+http://lodge.lan {
+	handle /download/* {
+		reverse_proxy server:3000
+	}
+	handle {
+		root * /srv/guest
+		file_server
+	}
+}
+
+https://lodge.lan {
+	tls internal
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy server:3000
+	}
+	handle /socket.io/* {
+		reverse_proxy server:3000
+	}
+	handle {
+		root * /srv/dashboard
+		try_files {path} /index.html
+		file_server
+	}
+	log {
+		output stdout
+		format json
+	}
+}

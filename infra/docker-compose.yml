@@ -1,3 +1,14 @@
+# LodgeLink deployment stack.
+#
+# Run from this directory with the repository .env:
+#   docker compose --env-file ../.env up -d --build
+#
+# Build the web bundles on the host first; Caddy serves them from the host:
+#   pnpm install && pnpm build
+#
+# Generate secrets into ../.env from ../.env.example before the first start.
+# Keep caddy_data: it holds the internal CA key that signs lodge.lan.
+
 services:
   db:
     image: postgres:18-alpine
@@ -6,6 +17,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in .env}
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required in .env}
+    # Bound to loopback only so the local dev server and psql can reach it.
     ports:
       - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
@@ -17,5 +29,73 @@ services:
       retries: 10
       start_period: 10s
 
+  migrate:
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+    command: ['node', 'dist/db/migrate.js']
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:?POSTGRES_USER is required in .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in .env}@db:5432/${POSTGRES_DB:?POSTGRES_DB is required in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: 'no'
+
+  server:
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: '3000'
+      DATABASE_URL: postgresql://${POSTGRES_USER:?POSTGRES_USER is required in .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in .env}@db:5432/${POSTGRES_DB:?POSTGRES_DB is required in .env}
+      APK_STORAGE_DIR: /data/apk
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    expose:
+      - '3000'
+    volumes:
+      - apkdata:/data/apk
+      - ./certs:/data/certs:ro
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    depends_on:
+      - server
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../apps/dashboard/dist:/srv/dashboard:ro
+      - ../apps/guest/dist:/srv/guest:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+  coturn:
+    image: coturn/coturn:4.19.2-r0-alpine
+    network_mode: host
+    command:
+      - '-c'
+      - '/etc/coturn/turnserver.conf'
+      - '--static-auth-secret=${TURN_SECRET:?TURN_SECRET is required in .env}'
+    volumes:
+      - ./coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  apkdata:
+  caddy_data:
+  caddy_config:

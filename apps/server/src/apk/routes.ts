@@ -160,7 +160,25 @@ export function registerApkRoutes(app: FastifyInstance, dependencies: ApkRouteDe
     return ApkReleaseResponseSchema.parse({ release: toReleaseView(release) });
   });
 
-  app.get('/api/download/info', async () => {
+  for (const prefix of DOWNLOAD_PATH_PREFIXES) {
+    registerDownloadRoutes(app, prefix, { repository, lodgeCaCertPath });
+  }
+}
+
+/** The download page and WhatsApp link use /download; the dashboard uses /api/download. */
+const DOWNLOAD_PATH_PREFIXES = ['/api/download', '/download'] as const;
+
+interface DownloadRouteDependencies {
+  repository: ApkRepository;
+  lodgeCaCertPath?: string;
+}
+
+function registerDownloadRoutes(
+  app: FastifyInstance,
+  prefix: string,
+  { repository, lodgeCaCertPath }: DownloadRouteDependencies,
+): void {
+  app.get(`${prefix}/info`, async () => {
     const release = await repository.getCurrentRelease();
     return ApkDownloadInfoResponseSchema.parse({
       release: release
@@ -173,13 +191,13 @@ export function registerApkRoutes(app: FastifyInstance, dependencies: ApkRouteDe
             publishedAt: release.createdAt.toISOString(),
           }
         : null,
-      downloadUrl: '/api/download/latest.apk',
-      caUrl: '/api/download/lodge-ca.crt',
+      downloadUrl: `${prefix}/latest.apk`,
+      caUrl: `${prefix}/lodge-ca.crt`,
       installSteps: [...APK_INSTALL_STEPS],
     });
   });
 
-  app.get('/api/download/latest.apk', async (request, reply) => {
+  app.get(`${prefix}/latest.apk`, async (request, reply) => {
     const release = await repository.getCurrentRelease();
     if (!release) {
       sendError(reply, 404, 'NO_RELEASE', 'No APK release has been published yet');
@@ -208,7 +226,7 @@ export function registerApkRoutes(app: FastifyInstance, dependencies: ApkRouteDe
     return reply.send(createReadStream(release.filePath));
   });
 
-  app.get('/api/download/lodge-ca.crt', async (request, reply) => {
+  app.get(`${prefix}/lodge-ca.crt`, async (_request, reply) => {
     const pem = lodgeCaCertPath ? await readTextFile(lodgeCaCertPath) : null;
     if (!pem) {
       sendError(reply, 404, 'NO_CA', 'No lodge CA certificate is configured on this server');
