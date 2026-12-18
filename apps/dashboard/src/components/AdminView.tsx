@@ -1,6 +1,18 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { BedDouble, LockOpen, Plus, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  BedDouble,
+  LockOpen,
+  Plus,
+  RefreshCw,
+  Send,
+  ShieldCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { APK_INSTALL_STEPS, type ApkRelease } from '@lodgelink/shared';
+import { api } from '../api.ts';
 import { authFetch } from '../lib/staff-api.ts';
+import { formatBytes, formatIstDateTime } from '../utils/format.ts';
 import type { RoomWithBooking, StaffUser } from '../types.ts';
 import { QrCodeCanvas } from './QrCodeCanvas.tsx';
 
@@ -17,7 +29,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   onRoomsChanged,
   onUserUpdated,
 }) => {
-  const [section, setSection] = useState<'rooms' | 'staff' | 'security'>('rooms');
+  const [section, setSection] = useState<'rooms' | 'staff' | 'apk' | 'security'>('rooms');
 
   // Room form
   const [roomNumber, setRoomNumber] = useState('');
@@ -48,6 +60,30 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [totpError, setTotpError] = useState<string | null>(null);
   const [totpBusy, setTotpBusy] = useState(false);
 
+  // Guest APK releases
+  const [apkList, setApkList] = useState<ApkRelease[]>([]);
+  const [apkLoading, setApkLoading] = useState(false);
+  const [apkError, setApkError] = useState<string | null>(null);
+  const [apkFile, setApkFile] = useState<File | null>(null);
+  const [apkVersionName, setApkVersionName] = useState('');
+  const [apkVersionCode, setApkVersionCode] = useState('');
+  const [apkSaving, setApkSaving] = useState(false);
+  const [apkBusyId, setApkBusyId] = useState<string | null>(null);
+  const apkInputRef = useRef<HTMLInputElement>(null);
+
+  const loadApk = useCallback(async () => {
+    setApkLoading(true);
+    setApkError(null);
+    try {
+      const data = await api.listApkReleases();
+      setApkList(data.releases);
+    } catch (err) {
+      setApkError(err instanceof Error ? err.message : 'Could not load the APK releases.');
+    } finally {
+      setApkLoading(false);
+    }
+  }, []);
+
   const loadStaff = useCallback(async () => {
     setStaffLoading(true);
     try {
@@ -63,7 +99,56 @@ export const AdminView: React.FC<AdminViewProps> = ({
     if (section === 'staff') {
       queueMicrotask(() => void loadStaff());
     }
-  }, [section, loadStaff]);
+    if (section === 'apk') {
+      queueMicrotask(() => void loadApk());
+    }
+  }, [section, loadStaff, loadApk]);
+
+  async function handleUploadApk(e: React.FormEvent) {
+    e.preventDefault();
+    setApkError(null);
+    const versionCode = Number(apkVersionCode);
+    if (apkVersionName.trim().length === 0) {
+      setApkError('Enter the version name of the release.');
+      return;
+    }
+    if (!Number.isInteger(versionCode) || versionCode < 1) {
+      setApkError('Enter the version code as a positive whole number.');
+      return;
+    }
+    if (!apkFile) {
+      setApkError('Choose the signed APK file to upload.');
+      return;
+    }
+    setApkSaving(true);
+    try {
+      await api.uploadApkRelease({ file: apkFile, versionName: apkVersionName, versionCode });
+      setApkFile(null);
+      setApkVersionName('');
+      setApkVersionCode('');
+      if (apkInputRef.current) {
+        apkInputRef.current.value = '';
+      }
+      await loadApk();
+    } catch (err) {
+      setApkError(err instanceof Error ? err.message : 'The APK upload failed.');
+    } finally {
+      setApkSaving(false);
+    }
+  }
+
+  async function handleMakeCurrentApk(releaseId: string) {
+    setApkError(null);
+    setApkBusyId(releaseId);
+    try {
+      await api.makeCurrentApkRelease(releaseId);
+      await loadApk();
+    } catch (err) {
+      setApkError(err instanceof Error ? err.message : 'Could not publish that release.');
+    } finally {
+      setApkBusyId(null);
+    }
+  }
 
   async function handleCreateRoom(e: React.FormEvent) {
     e.preventDefault();
@@ -226,6 +311,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
         >
           <Users className="w-3.5 h-3.5" />
           <span>Staff Accounts</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSection('apk')}
+          className={`min-h-[36px] px-3.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+            section === 'apk'
+              ? 'bg-[var(--surface)] text-[var(--ink)] border border-[var(--border)]'
+              : 'text-[var(--muted)] hover:text-[var(--ink)]'
+          }`}
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Guest APK</span>
         </button>
         <button
           type="button"
@@ -538,6 +635,172 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </tbody>
               </table>
             )}
+          </div>
+        </div>
+      )}
+
+      {section === 'apk' && (
+        <div className="space-y-6">
+          <form
+            onSubmit={handleUploadApk}
+            className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4"
+          >
+            <div>
+              <h2 className="text-sm font-semibold">Publish Guest APK Release</h2>
+              <p className="text-xs text-[var(--muted)] mt-1">
+                Upload the signed release build. After upload, mark it current so reception hands
+                out the new download link.
+              </p>
+            </div>
+            {apkError && (
+              <div
+                role="alert"
+                className="p-3 rounded-lg border border-[var(--danger)] bg-[var(--danger-bg)] text-xs text-[var(--danger)]"
+              >
+                {apkError}
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
+                  Version Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={apkVersionName}
+                  onChange={(e) => setApkVersionName(e.target.value)}
+                  placeholder="1.0.0"
+                  className="w-full min-h-[44px] px-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
+                  Version Code
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  step={1}
+                  value={apkVersionCode}
+                  onChange={(e) => setApkVersionCode(e.target.value)}
+                  placeholder="1"
+                  className="w-full min-h-[44px] px-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-sm font-mono-tabular"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--muted)] mb-1">
+                  Signed APK File (max 120 MB)
+                </label>
+                <input
+                  type="file"
+                  required
+                  ref={apkInputRef}
+                  accept=".apk,application/vnd.android.package-archive"
+                  onChange={(e) => setApkFile(e.target.files?.[0] ?? null)}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-xs file:mr-3 file:px-3 file:py-1.5 file:rounded-md file:border-0 file:bg-[var(--surface-variant)] file:text-xs file:font-semibold"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={apkSaving}
+                className="min-h-[44px] px-4 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Send className="w-4 h-4" />
+                <span>{apkSaving ? 'Uploading...' : 'Upload Release'}</span>
+              </button>
+            </div>
+          </form>
+
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-x-auto">
+            {apkLoading ? (
+              <div className="h-32 animate-pulse" />
+            ) : apkList.length === 0 ? (
+              <div className="p-6 text-center text-sm text-[var(--muted)]">
+                No guest APK releases yet. Upload a signed build to publish the download link.
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--border)] bg-[var(--surface-variant)] text-xs font-semibold text-[var(--muted)]">
+                    <th className="py-3 px-4">Version</th>
+                    <th className="py-3 px-4">Size</th>
+                    <th className="py-3 px-4">SHA-256</th>
+                    <th className="py-3 px-4">Uploaded</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)] text-sm">
+                  {apkList.map((release) => (
+                    <tr key={release.id}>
+                      <td className="py-3 px-4">
+                        <div className="font-semibold font-mono-tabular">{release.versionName}</div>
+                        <div className="text-xs text-[var(--muted)]">
+                          code {release.versionCode}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 font-mono-tabular">
+                        {formatBytes(release.sizeBytes)}
+                      </td>
+                      <td className="py-3 px-4 font-mono-tabular text-xs" title={release.sha256}>
+                        {release.sha256.slice(0, 12)}…
+                      </td>
+                      <td className="py-3 px-4 text-xs text-[var(--muted)]">
+                        {formatIstDateTime(release.createdAt)}
+                      </td>
+                      <td className="py-3 px-4">
+                        {release.isCurrent ? (
+                          <span className="px-2.5 py-1 rounded text-xs font-semibold bg-[var(--success-bg)] text-[var(--success)]">
+                            Current
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded text-xs font-semibold bg-[var(--surface-variant)] text-[var(--muted)]">
+                            Archived
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        {release.isCurrent ? (
+                          <a
+                            href="/api/download/latest.apk"
+                            className="min-h-[38px] px-3 rounded-lg border border-[var(--border)] text-xs font-semibold inline-flex items-center hover:bg-[var(--surface-variant)]"
+                          >
+                            Download
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={apkBusyId === release.id}
+                            onClick={() => handleMakeCurrentApk(release.id)}
+                            className="min-h-[38px] px-3 rounded-lg border border-[var(--border)] text-xs font-semibold hover:bg-[var(--surface-variant)] disabled:opacity-50"
+                          >
+                            {apkBusyId === release.id ? 'Publishing...' : 'Make current'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <h2 className="text-sm font-semibold">Guest Install Steps</h2>
+            <ol className="mt-2 space-y-1.5 text-xs text-[var(--muted)] list-decimal list-inside">
+              {APK_INSTALL_STEPS.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <p className="mt-3 text-xs text-[var(--muted)]">
+              Share the download page over the lodge WiFi. Guests can also install the lodge CA
+              certificate from <code className="font-mono-tabular">/api/download/lodge-ca.crt</code>
+              .
+            </p>
           </div>
         </div>
       )}

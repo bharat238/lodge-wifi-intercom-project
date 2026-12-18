@@ -1,5 +1,6 @@
 import {
   ApiErrorSchema,
+  ApkReleaseResponseSchema,
   AuthMeResponseSchema,
   BookingDetailResponseSchema,
   ChangePasswordRequestSchema,
@@ -10,6 +11,7 @@ import {
   CreateBookingRequestSchema,
   CreateBookingResponseSchema,
   ExtendBookingRequestSchema,
+  ListApkReleasesResponseSchema,
   ListCallsResponseSchema,
   ReissueCodeResponseSchema,
   ListRoomsResponseSchema,
@@ -17,12 +19,14 @@ import {
   UuidSchema,
 } from '@lodgelink/shared';
 import type {
+  ApkReleaseResponse,
   AuthMeResponse,
   BookingDetailResponse,
   ChangePasswordRequest,
   CancelBookingRequest,
   CheckoutBookingRequest,
   ExtendBookingRequest,
+  ListApkReleasesResponse,
   ListCallsResponse,
   CreateBookingRequest,
   CreateBookingResponse,
@@ -110,6 +114,26 @@ async function requestJson<T>(
   body?: string,
 ): Promise<T> {
   const response = await send(path, method, body);
+  if (!response.ok) {
+    if (response.status === 401) {
+      csrfToken = null;
+    }
+    throw await apiError(response);
+  }
+  return schema.parse(await response.json());
+}
+
+async function requestForm<T>(path: string, form: FormData, schema: ResponseSchema<T>): Promise<T> {
+  const headers = new Headers({ accept: 'application/json' });
+  if (csrfToken) {
+    headers.set('x-csrf-token', csrfToken);
+  }
+  const response = await fetch(`${apiBaseUrl}${path}`, {
+    method: 'POST',
+    body: form,
+    headers,
+    credentials: 'include',
+  });
   if (!response.ok) {
     if (response.status === 401) {
       csrfToken = null;
@@ -219,5 +243,26 @@ export const api = {
   reissueCode(bookingId: string) {
     const id = UuidSchema.parse(bookingId);
     return requestJson(`/api/bookings/${id}/reissue-code`, 'POST', ReissueCodeResponseSchema, '{}');
+  },
+
+  listApkReleases(): Promise<ListApkReleasesResponse> {
+    return requestJson('/api/apk', 'GET', ListApkReleasesResponseSchema);
+  },
+
+  uploadApkRelease(input: {
+    file: File;
+    versionName: string;
+    versionCode: number;
+  }): Promise<ApkReleaseResponse> {
+    const form = new FormData();
+    form.append('versionName', input.versionName.trim());
+    form.append('versionCode', String(input.versionCode));
+    form.append('file', input.file, input.file.name);
+    return requestForm('/api/apk', form, ApkReleaseResponseSchema);
+  },
+
+  makeCurrentApkRelease(releaseId: string): Promise<ApkReleaseResponse> {
+    const id = UuidSchema.parse(releaseId);
+    return requestJson(`/api/apk/${id}/make-current`, 'POST', ApkReleaseResponseSchema, '{}');
   },
 };

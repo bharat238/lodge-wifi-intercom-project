@@ -128,6 +128,7 @@ const rawConfigSchema = z
     LOG_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(180),
     RETENTION_PII_DAYS: z.coerce.number().int().min(1).max(3650).default(180),
     APK_STORAGE_DIR: z.string().trim().min(1).default('/data/apk'),
+    LODGE_CA_CERT_PATH: z.string().trim().min(1).optional(),
     TZ: z.literal('Asia/Kolkata').default('Asia/Kolkata'),
   })
   .superRefine((config, context) => {
@@ -227,6 +228,7 @@ export const serverConfigSchema = rawConfigSchema.transform((config) => ({
   logRetentionDays: config.LOG_RETENTION_DAYS,
   retentionPiiDays: config.RETENTION_PII_DAYS,
   apkStorageDir: config.APK_STORAGE_DIR,
+  lodgeCaCertPath: config.LODGE_CA_CERT_PATH,
   timezone: config.TZ,
 }));
 

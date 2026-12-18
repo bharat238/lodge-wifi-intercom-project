@@ -368,4 +368,68 @@ export const ListAuditResponseSchema = z.object({
 });
 export type ListAuditResponse = z.infer<typeof ListAuditResponseSchema>;
 
+// --- APK releases and downloads ---
+
+const sha256HexSchema = z.string().regex(/^[0-9a-f]{64}$/, {
+  error: 'SHA-256 must be 64 lowercase hex characters',
+});
+
+/** Install steps shown on the guest download page and in the admin console. */
+export const APK_INSTALL_STEPS = [
+  'Tap Download APK and wait for the file to finish downloading.',
+  'Open the downloaded file from the notification shade or the Files app.',
+  'Allow your browser to install unknown apps when Android asks.',
+  'Tap Install and wait for LodgeLink to finish installing.',
+  'Open LodgeLink and type the 8 character activation code reception gave you.',
+] as const;
+
+export const ApkReleaseSchema = z.object({
+  id: UuidSchema,
+  versionName: z.string().min(1).max(64),
+  versionCode: z.number().int().positive(),
+  fileName: z.string().min(1),
+  sha256: sha256HexSchema,
+  sizeBytes: z.number().int().positive(),
+  isCurrent: z.boolean(),
+  uploadedBy: UuidSchema,
+  createdAt: IsoDateTimeSchema,
+});
+export type ApkRelease = z.infer<typeof ApkReleaseSchema>;
+
+export const ListApkReleasesResponseSchema = z.object({
+  releases: z.array(ApkReleaseSchema),
+});
+export type ListApkReleasesResponse = z.infer<typeof ListApkReleasesResponseSchema>;
+
+export const ApkReleaseResponseSchema = z.object({
+  release: ApkReleaseSchema,
+});
+export type ApkReleaseResponse = z.infer<typeof ApkReleaseResponseSchema>;
+
+export const ApkUploadFieldsSchema = z.strictObject({
+  versionName: z.string().trim().min(1).max(64),
+  versionCode: z.coerce.number().int().positive().max(2_147_483_647),
+});
+export type ApkUploadFields = z.infer<typeof ApkUploadFieldsSchema>;
+
+export const ApkReleaseIdParamSchema = z.strictObject({ id: UuidSchema });
+export type ApkReleaseIdParam = z.infer<typeof ApkReleaseIdParamSchema>;
+
+export const ApkDownloadInfoResponseSchema = z.object({
+  release: z
+    .object({
+      versionName: z.string().min(1).max(64),
+      versionCode: z.number().int().positive(),
+      fileName: z.string().min(1),
+      sha256: sha256HexSchema,
+      sizeBytes: z.number().int().positive(),
+      publishedAt: IsoDateTimeSchema,
+    })
+    .nullable(),
+  downloadUrl: z.string().min(1),
+  caUrl: z.string().min(1),
+  installSteps: z.array(z.string().min(1)).min(1),
+});
+export type ApkDownloadInfoResponse = z.infer<typeof ApkDownloadInfoResponseSchema>;
+
 // --- Guest ---

@@ -1,4 +1,5 @@
 import { buildApp } from './app.js';
+import { createDrizzleApkRepository } from './apk/repository.js';
 import { createDrizzleAuthRepository } from './auth/repository.js';
 import { createDrizzleBookingRepository } from './bookings/repository.js';
 import { createDrizzleGuestRepository } from './guest/repository.js';
@@ -48,6 +49,11 @@ async function start(): Promise<void> {
     staff: createDrizzleStaffRepository(database.db),
     reports: createDrizzleReportsRepository(database.db),
     ops: createDrizzleOpsRepository(database.db),
+    apk: {
+      repository: createDrizzleApkRepository(database.db),
+      storageDir: config.apkStorageDir,
+      ...(config.lodgeCaCertPath ? { lodgeCaCertPath: config.lodgeCaCertPath } : {}),
+    },
     onRealtimeHub: (hub) => {
       realtimeHub = hub;
     },

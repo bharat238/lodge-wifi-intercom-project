@@ -1,6 +1,8 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ListCallsResponseSchema, type HealthResponse } from '@lodgelink/shared';
 import type { ServerConfig } from './config.js';
+import type { ApkRepository } from './apk/repository.js';
+import { registerApkRoutes } from './apk/routes.js';
 import type { AuthRepository } from './auth/repository.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import type { BookingRepository } from './bookings/repository.js';
@@ -36,6 +38,11 @@ interface BuildAppOptions {
   staff?: StaffRepository;
   reports?: ReportsRepository;
   ops?: OpsRepository;
+  apk?: {
+    repository: ApkRepository;
+    storageDir: string;
+    lodgeCaCertPath?: string;
+  };
   onRealtimeHub?: (hub: RealtimeHub) => void;
   router?: RouterGateway;
   onClose?: () => Promise<void>;
@@ -105,6 +112,14 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
       registerOpsRoutes(app, {
         ...staffGuards,
         repository: options.ops,
+      });
+    }
+    if (options.apk) {
+      registerApkRoutes(app, {
+        ...staffGuards,
+        repository: options.apk.repository,
+        storageDir: options.apk.storageDir,
+        ...(options.apk.lodgeCaCertPath ? { lodgeCaCertPath: options.apk.lodgeCaCertPath } : {}),
       });
     }
     const router = options.router;
