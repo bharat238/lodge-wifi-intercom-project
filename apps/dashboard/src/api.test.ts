@@ -117,4 +117,56 @@ describe('dashboard API client', () => {
       status: 401,
     });
   });
+
+  it('uploads an APK as multipart with the CSRF header and marks a release current', async () => {
+    const release = {
+      id: 'c1a2b3c4-d5e6-4f70-8a9b-0c1d2e3f4a5b',
+      versionName: '1.0.0',
+      versionCode: 7,
+      fileName: 'lodgelink-7.apk',
+      sha256: 'a'.repeat(64),
+      sizeBytes: 1234,
+      isCurrent: false,
+      uploadedBy: '3d7f2a90-11c4-4c1e-8f1e-9a0b1c2d3e4f',
+      createdAt: '2026-12-17T06:00:00.000Z',
+    };
+    const fetchMock = vi.fn<typeof fetch>();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(mockData.rest.authMeResponse))
+      .mockResolvedValueOnce(jsonResponse({ releases: [release] }))
+      .mockResolvedValueOnce(jsonResponse({ release }))
+      .mockResolvedValueOnce(jsonResponse({ release: { ...release, isCurrent: true } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await api.login({ username: 'admin', password: 'strong-password' });
+    const listed = await api.listApkReleases();
+    expect(listed.releases).toHaveLength(1);
+
+    const file = new File([new Uint8Array([1, 2, 3])], 'lodgelink-7.apk', {
+      type: 'application/vnd.android.package-archive',
+    });
+    const uploaded = await api.uploadApkRelease({ file, versionName: ' 1.0.0 ', versionCode: 7 });
+    expect(uploaded.release.versionCode).toBe(7);
+
+    const current = await api.makeCurrentApkRelease(release.id);
+    expect(current.release.isCurrent).toBe(true);
+
+    const calls = fetchMock.mock.calls;
+    expect(calls[1]?.[0]).toBe('/api/apk');
+    expect(calls[1]?.[1]?.method).toBe('GET');
+    expect(calls[2]?.[0]).toBe('/api/apk');
+    expect(calls[2]?.[1]?.method).toBe('POST');
+    expect(calls[2]?.[1]?.credentials).toBe('include');
+    const uploadHeaders = new Headers(calls[2]?.[1]?.headers);
+    expect(uploadHeaders.get('x-csrf-token')).toBe(mockData.rest.authMeResponse.csrfToken);
+    expect(uploadHeaders.get('content-type')).toBeNull();
+    const form = calls[2]?.[1]?.body as FormData;
+    expect(form.get('versionName')).toBe('1.0.0');
+    expect(form.get('versionCode')).toBe('7');
+    expect((form.get('file') as File).name).toBe('lodgelink-7.apk');
+    expect(calls[3]?.[0]).toBe(`/api/apk/${release.id}/make-current`);
+    expect(new Headers(calls[3]?.[1]?.headers).get('x-csrf-token')).toBe(
+      mockData.rest.authMeResponse.csrfToken,
+    );
+  });
 });
