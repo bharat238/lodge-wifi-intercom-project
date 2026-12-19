@@ -13,9 +13,6 @@ import type {
   CreateRoomRequest,
   CreateStaffRequest,
   ExtendBookingRequest,
-  GuestActivateRequest,
-  GuestActivateResponse,
-  GuestMeResponse,
   ListAuditResponse,
   ListBookingsResponse,
   ListCallsResponse,
@@ -33,6 +30,13 @@ import type {
   UpdateRoomRequest,
   UpdateStaffRequest,
 } from './rest.js';
+import type {
+  GuestActivateRequest,
+  GuestActivateResponse,
+  GuestMeResponse,
+  GuestRequest,
+  GuestSession,
+} from './guest.js';
 import type {
   BookingRevokedPayload,
   CallAcceptedPayload,
@@ -89,7 +93,7 @@ const booking: Booking = {
   id: BOOKING_ID,
   roomId: ROOM_ID,
   guestName: 'A. Naik',
-  phone: '+919876543210',
+  guestPhone: '+919876543210',
   deviceLimit: 2,
   checkInAt: CHECK_IN_AT,
   checkOutAt: CHECK_OUT_AT,
@@ -120,13 +124,13 @@ const callRecord: CallRecord = {
 const revocationJob: RevocationJob = {
   id: JOB_ID,
   bookingId: BOOKING_ID,
-  step: 'verify',
-  status: 'succeeded',
+  status: 'done',
   attempts: 1,
-  nextRunAt: CHECK_OUT_AT,
+  nextAttemptAt: CHECK_OUT_AT,
+  steps: [],
   lastError: null,
   createdAt: CHECK_OUT_AT,
-  updatedAt: CHECK_OUT_AT,
+  doneAt: CHECK_OUT_AT,
 };
 
 const networkSession: NetworkSession = {
@@ -153,14 +157,27 @@ const auditEvent: AuditEvent = {
   createdAt: CHECK_IN_AT,
 };
 
-const guestMe: GuestMeResponse = {
-  bookingId: BOOKING_ID,
-  roomNumber: '101',
+const guestSession: GuestSession = {
+  roomLabel: 'Room 101',
   guestName: 'A. Naik',
-  checkInAt: CHECK_IN_AT,
-  checkOutAt: CHECK_OUT_AT,
-  status: 'active',
-  wifiToken: '7KQ4M9TX',
+  wifiToken: '7KQ4M9TXP2',
+  wifiSsid: 'Lodge Guest',
+  checkInTimeMillis: Date.parse(CHECK_IN_AT),
+  validTillMillis: Date.parse(CHECK_OUT_AT),
+  captivePortalUrl: 'http://lodge.lan/login',
+};
+
+const guestRequest: GuestRequest = {
+  id: '99999999-9999-4999-8999-999999999999',
+  type: 'WATER_BOTTLE',
+  status: 'PENDING',
+  createdAtMillis: Date.parse(CHECK_IN_AT),
+};
+
+const guestMe: GuestMeResponse = {
+  session: guestSession,
+  requests: [guestRequest],
+  serverTime: Date.parse(CHECK_IN_AT),
 };
 
 export const mockData = {
@@ -182,6 +199,8 @@ export const mockData = {
     } satisfies LoginRequest,
     authMeResponse: {
       staff: staffMember,
+      csrfToken: 'A'.repeat(43),
+      mustChangePassword: false,
     } satisfies AuthMeResponse,
     listRoomsResponse: {
       rooms: [{ ...room, currentBooking: bookingSummary }],
@@ -218,15 +237,22 @@ export const mockData = {
     createBookingRequest: {
       roomId: ROOM_ID,
       guestName: 'A. Naik',
-      phone: '+919876543210',
+      guestPhone: '+919876543210',
+      checkInAt: CHECK_IN_AT,
       deviceLimit: 2,
       checkOutAt: CHECK_OUT_AT,
     } satisfies CreateBookingRequest,
     createBookingResponse: {
       booking,
-      wifiToken: '7KQ4M9TX',
+      wifiToken: '7KQ4M9TXP2',
       activationCode: 'ABCD1234',
       activationExpiresAt: CHECK_OUT_AT,
+      whatsapp: {
+        mode: 'link',
+        link: 'https://wa.me/919876543210?text=Welcome',
+        text: 'Welcome',
+      },
+      apkUrl: 'http://lodge.lan/download/latest.apk',
     } satisfies CreateBookingResponse,
     bookingDetailResponse: {
       booking,
@@ -245,11 +271,12 @@ export const mockData = {
       revocationJob: null,
     } satisfies BookingDetailResponse,
     extendBookingRequest: {
-      checkOutAt: EXTENDED_OUT_AT,
+      newCheckOutAt: EXTENDED_OUT_AT,
+      reason: 'Guest requested late checkout',
     } satisfies ExtendBookingRequest,
     checkoutBookingResponse: {
       booking: { ...booking, status: 'revoking' },
-      revocationJob: { ...revocationJob, status: 'pending', step: 'block_sessions' },
+      revocationJob: { ...revocationJob, status: 'queued', doneAt: null },
     } satisfies CheckoutBookingResponse,
     reissueCodeResponse: {
       activationCode: 'WXYZ5678',
@@ -274,12 +301,14 @@ export const mockData = {
       pagination,
     } satisfies ListAuditResponse,
     guestActivateRequest: {
-      code: 'ABCD1234',
-      deviceName: 'Pixel 8',
+      code: 'ABCD2345',
+      deviceId: DEVICE_ID,
+      deviceLabel: 'Pixel 8',
     } satisfies GuestActivateRequest,
     guestActivateResponse: {
-      token: 'example_opaque_guest_token_123456',
-      guest: guestMe,
+      token: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      session: guestSession,
+      serverTime: Date.parse(CHECK_IN_AT),
     } satisfies GuestActivateResponse,
     guestMeResponse: guestMe,
   },
@@ -312,24 +341,27 @@ export const mockData = {
     } satisfies CallIncomingPayload,
     callAccepted: {
       callId: CALL_ID,
-      turn: {
-        urls: ['turn:10.30.0.10:3478'],
-        username: '1700000000:guest',
-        credential: 'example-hmac-credential',
-        ttlSeconds: 3600,
-      },
+      turnUrl: 'turn:10.30.0.10:3478',
+      turnUrls: ['turn:10.30.0.10:3478'],
+      turnUsername: '1700000000:guest',
+      turnPassword: 'example-hmac-credential',
+      ttl: 3600,
     } satisfies CallAcceptedPayload,
     callDeclined: { callId: CALL_ID, reason: 'Reception busy' } satisfies CallDeclinedPayload,
     callBusy: {
       callId: CALL_ID,
       message: 'Reception is on another call',
     } satisfies CallBusyPayload,
-    callEnded: { callId: CALL_ID, reason: 'hangup' } satisfies CallEndedPayload,
+    callEnded: {
+      callId: CALL_ID,
+      reason: 'hangup',
+      outcome: 'answered',
+    } satisfies CallEndedPayload,
     bookingRevoked: { bookingId: BOOKING_ID, reason: 'checkout' } satisfies BookingRevokedPayload,
     routerStatus: {
-      status: 'online',
-      checkedAt: CHECK_IN_AT,
-      message: null,
+      ok: true,
+      latencyMs: 12,
+      at: CHECK_IN_AT,
     } satisfies RouterStatusPayload,
   },
 } as const;

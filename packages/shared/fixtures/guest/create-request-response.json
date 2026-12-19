@@ -1,0 +1,8 @@
+{
+  "request": {
+    "id": "99999999-9999-4999-8999-999999999999",
+    "type": "WATER_BOTTLE",
+    "status": "PENDING",
+    "createdAtMillis": 1796890800000
+  }
+}

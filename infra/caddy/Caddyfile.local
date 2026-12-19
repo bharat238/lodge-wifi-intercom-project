@@ -1,0 +1,78 @@
+# Local (non-Docker) front door for LodgeLink.
+#
+# Docker deployments use infra/caddy/Caddyfile. This file is for running the
+# Fastify server and both web builds directly on the host during development.
+#
+# Site addresses:
+#   https://lodge.lan      staff dashboard + /api/* + /socket.io/* (the production name)
+#   http://lodge.lan       guest download page, plain HTTP so a captive portal can load it
+#   https://192.168.90.159 the same API over the LAN IP, used by the debug APK on devices
+#                          that cannot resolve lodge.lan
+#   http://192.168.90.159  guest page plus /apk/* for over-the-air debug installs
+
+{
+	local_certs
+	admin off
+	persist_config off
+	# Certificate state lives inside the repo so the dev server does not need
+	# write access to %APPDATA%\Caddy. Copied from there so the existing local
+	# root CA (the one embedded in the APK at res/raw/lodge_ca.pem) is reused.
+	storage file_system "C:/Users/Admin/Downloads/obsidian notes/lodge-wifi-intercom-project/.caddy-data"
+}
+
+http://lodge.lan {
+	handle /download/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+	handle {
+		root * "C:/Users/Admin/Downloads/obsidian notes/lodge-wifi-intercom-project/apps/guest/dist"
+		file_server
+	}
+}
+
+https://lodge.lan {
+	tls internal
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+	handle /socket.io/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+	handle {
+		root * "C:/Users/Admin/Downloads/obsidian notes/lodge-wifi-intercom-project/apps/dashboard/dist"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+https://192.168.90.159 {
+	tls internal
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+	handle /socket.io/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+	handle {
+		root * "C:/Users/Admin/Downloads/obsidian notes/lodge-wifi-intercom-project/apps/dashboard/dist"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+http://192.168.90.159 {
+	handle /apk/* {
+		root * "C:/Users/Admin/Downloads/obsidian notes/lodge-wifi-intercom-project/apps/android/app/build/outputs/apk/debug"
+		uri strip_prefix /apk
+		file_server browse
+	}
+	handle /download/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+	handle {
+		root * "C:/Users/Admin/Downloads/obsidian notes/lodge-wifi-intercom-project/apps/guest/dist"
+		file_server
+	}
+}

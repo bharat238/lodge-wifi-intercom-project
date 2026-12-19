@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- No cleartext anywhere. The lodge server is HTTPS only. -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <!-- Internal lodge CA shipped at res/raw/lodge_ca.pem. See app/README-lodge-ca.md. -->
+            <certificates src="@raw/lodge_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

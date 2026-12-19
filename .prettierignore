@@ -4,6 +4,7 @@ coverage
 .vitest
 pnpm-lock.yaml
 apps/server/drizzle/
+apps/android/
 docs/
 .trae/
 AGENTS.md

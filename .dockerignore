@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+apps/android
+**/*.apk
+**/*.keystore
+**/*.jks
+infra/caddy/data
+infra/caddy/config
+coverage
+**/*.log

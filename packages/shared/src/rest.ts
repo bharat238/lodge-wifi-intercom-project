@@ -6,10 +6,11 @@ import {
   CallEndReasonSchema,
   CallStatusSchema,
   IsoDateTimeSchema,
+  IsoDateTimeWithOffsetSchema,
   PaginationMetaSchema,
   PaginationQuerySchema,
   RevocationJobStatusSchema,
-  RevocationStepSchema,
+  RevocationJobStepSchema,
   RouterHealthStatusSchema,
   StaffRoleSchema,
   UuidSchema,
@@ -32,8 +33,10 @@ export const RoomSchema = z.object({
   id: UuidSchema,
   number: z.string().min(1),
   active: z.boolean(),
-  createdAt: IsoDateTimeSchema,
-  updatedAt: IsoDateTimeSchema,
+  floor: z.number().int().nullable().optional(),
+  roomType: z.string().nullable().optional(),
+  createdAt: IsoDateTimeSchema.optional(),
+  updatedAt: IsoDateTimeSchema.optional(),
 });
 export type Room = z.infer<typeof RoomSchema>;
 
@@ -41,8 +44,8 @@ export const BookingSchema = z.object({
   id: UuidSchema,
   roomId: UuidSchema,
   guestName: z.string().min(1),
-  phone: z.string().min(1),
-  deviceLimit: z.number().int().min(1).max(10),
+  guestPhone: z.string().regex(/^\+91[6-9]\d{9}$/),
+  deviceLimit: z.number().int().min(1).max(5),
   checkInAt: IsoDateTimeSchema,
   checkOutAt: IsoDateTimeSchema,
   status: BookingStatusSchema,
@@ -75,13 +78,13 @@ export type GuestDeviceSummary = z.infer<typeof GuestDeviceSummarySchema>;
 export const RevocationJobSchema = z.object({
   id: UuidSchema,
   bookingId: UuidSchema,
-  step: RevocationStepSchema,
   status: RevocationJobStatusSchema,
   attempts: z.number().int().nonnegative(),
-  nextRunAt: IsoDateTimeSchema,
+  nextAttemptAt: IsoDateTimeSchema,
+  steps: z.array(RevocationJobStepSchema),
   lastError: z.string().nullable(),
   createdAt: IsoDateTimeSchema,
-  updatedAt: IsoDateTimeSchema,
+  doneAt: IsoDateTimeSchema.nullable(),
 });
 export type RevocationJob = z.infer<typeof RevocationJobSchema>;
 
@@ -127,24 +130,32 @@ export type AuditEvent = z.infer<typeof AuditEventSchema>;
 // --- Auth ---
 
 export const LoginRequestSchema = z.strictObject({
-  username: z.string().trim().min(1).max(64),
-  password: z.string().min(1).max(256),
-  totpCode: z
+  username: z.string().trim().min(1).max(128),
+  password: z.string().min(1).max(1024),
+  totp: z
     .string()
     .regex(/^\d{6}$/, { error: 'TOTP code must be 6 digits' })
     .optional(),
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
+export const ChangePasswordRequestSchema = z.strictObject({
+  currentPassword: z.string().min(1).max(1024),
+  newPassword: z.string().min(12).max(128),
+});
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+
 export const AuthMeResponseSchema = z.object({
   staff: StaffMemberSchema,
+  csrfToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  mustChangePassword: z.boolean(),
 });
 export type AuthMeResponse = z.infer<typeof AuthMeResponseSchema>;
 export type LoginResponse = AuthMeResponse;
 
 // --- Rooms ---
 
-export const ListRoomsQuerySchema = z.object({
+export const ListRoomsQuerySchema = z.strictObject({
   active: z.enum(['true', 'false']).optional(),
 });
 export type ListRoomsQuery = z.infer<typeof ListRoomsQuerySchema>;
@@ -226,21 +237,48 @@ export type ListBookingsResponse = z.infer<typeof ListBookingsResponseSchema>;
 
 export const CreateBookingRequestSchema = z.strictObject({
   roomId: UuidSchema,
-  guestName: z.string().trim().min(1).max(120),
-  phone: z
+  guestName: z
     .string()
     .trim()
-    .regex(/^\+?[1-9]\d{6,14}$/, { error: 'Invalid phone number' }),
-  deviceLimit: z.number().int().min(1).max(10),
-  checkOutAt: IsoDateTimeSchema,
+    .max(80)
+    .transform((value) => stripControlCharacters(value).trim())
+    .pipe(z.string().min(1).max(80)),
+  guestPhone: z
+    .string()
+    .trim()
+    .regex(/^(?:[6-9]\d{9}|\+91[6-9]\d{9})$/, { error: 'Invalid Indian phone number' })
+    .transform((value) => (value.startsWith('+91') ? value : `+91${value}`)),
+  checkInAt: IsoDateTimeWithOffsetSchema.optional(),
+  checkOutAt: IsoDateTimeWithOffsetSchema,
+  deviceLimit: z.number().int().min(1).max(5).optional(),
 });
 export type CreateBookingRequest = z.infer<typeof CreateBookingRequestSchema>;
 
+function stripControlCharacters(value: string): string {
+  return Array.from(value)
+    .filter((character) => {
+      const codePoint = character.codePointAt(0);
+      return (
+        codePoint !== undefined && codePoint >= 0x20 && !(codePoint >= 0x7f && codePoint <= 0x9f)
+      );
+    })
+    .join('');
+}
+
+export const WhatsappBundleSchema = z.object({
+  mode: z.literal('link'),
+  link: z.url(),
+  text: z.string().max(700),
+});
+export type WhatsappBundle = z.infer<typeof WhatsappBundleSchema>;
+
 export const CreateBookingResponseSchema = z.object({
   booking: BookingSchema,
-  wifiToken: z.string().length(8),
-  activationCode: z.string().min(6).max(32),
+  wifiToken: z.string().length(10),
+  activationCode: z.string().length(8),
   activationExpiresAt: IsoDateTimeSchema,
+  whatsapp: WhatsappBundleSchema,
+  apkUrl: z.url(),
 });
 export type CreateBookingResponse = z.infer<typeof CreateBookingResponseSchema>;
 
@@ -255,9 +293,23 @@ export const BookingDetailResponseSchema = z.object({
 export type BookingDetailResponse = z.infer<typeof BookingDetailResponseSchema>;
 
 export const ExtendBookingRequestSchema = z.strictObject({
-  checkOutAt: IsoDateTimeSchema,
+  newCheckOutAt: IsoDateTimeWithOffsetSchema,
+  reason: z.string().trim().min(1).max(200),
 });
 export type ExtendBookingRequest = z.infer<typeof ExtendBookingRequestSchema>;
+
+export const CheckoutBookingRequestSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(200).optional(),
+});
+export type CheckoutBookingRequest = z.infer<typeof CheckoutBookingRequestSchema>;
+
+export const CancelBookingRequestSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(200),
+});
+export type CancelBookingRequest = z.infer<typeof CancelBookingRequestSchema>;
+
+export const CheckInNowRequestSchema = z.strictObject({});
+export type CheckInNowRequest = z.infer<typeof CheckInNowRequestSchema>;
 
 export const BookingResponseSchema = z.object({
   booking: BookingSchema,
@@ -316,27 +368,68 @@ export const ListAuditResponseSchema = z.object({
 });
 export type ListAuditResponse = z.infer<typeof ListAuditResponseSchema>;
 
+// --- APK releases and downloads ---
+
+const sha256HexSchema = z.string().regex(/^[0-9a-f]{64}$/, {
+  error: 'SHA-256 must be 64 lowercase hex characters',
+});
+
+/** Install steps shown on the guest download page and in the admin console. */
+export const APK_INSTALL_STEPS = [
+  'Tap Download APK and wait for the file to finish downloading.',
+  'Open the downloaded file from the notification shade or the Files app.',
+  'Allow your browser to install unknown apps when Android asks.',
+  'Tap Install and wait for LodgeLink to finish installing.',
+  'Open LodgeLink and type the 8 character activation code reception gave you.',
+] as const;
+
+export const ApkReleaseSchema = z.object({
+  id: UuidSchema,
+  versionName: z.string().min(1).max(64),
+  versionCode: z.number().int().positive(),
+  fileName: z.string().min(1),
+  sha256: sha256HexSchema,
+  sizeBytes: z.number().int().positive(),
+  isCurrent: z.boolean(),
+  uploadedBy: UuidSchema,
+  createdAt: IsoDateTimeSchema,
+});
+export type ApkRelease = z.infer<typeof ApkReleaseSchema>;
+
+export const ListApkReleasesResponseSchema = z.object({
+  releases: z.array(ApkReleaseSchema),
+});
+export type ListApkReleasesResponse = z.infer<typeof ListApkReleasesResponseSchema>;
+
+export const ApkReleaseResponseSchema = z.object({
+  release: ApkReleaseSchema,
+});
+export type ApkReleaseResponse = z.infer<typeof ApkReleaseResponseSchema>;
+
+export const ApkUploadFieldsSchema = z.strictObject({
+  versionName: z.string().trim().min(1).max(64),
+  versionCode: z.coerce.number().int().positive().max(2_147_483_647),
+});
+export type ApkUploadFields = z.infer<typeof ApkUploadFieldsSchema>;
+
+export const ApkReleaseIdParamSchema = z.strictObject({ id: UuidSchema });
+export type ApkReleaseIdParam = z.infer<typeof ApkReleaseIdParamSchema>;
+
+export const ApkDownloadInfoResponseSchema = z.object({
+  release: z
+    .object({
+      versionName: z.string().min(1).max(64),
+      versionCode: z.number().int().positive(),
+      fileName: z.string().min(1),
+      sha256: sha256HexSchema,
+      sizeBytes: z.number().int().positive(),
+      publishedAt: IsoDateTimeSchema,
+    })
+    .nullable(),
+  downloadUrl: z.string().min(1),
+  caUrl: z.string().min(1),
+  installSteps: z.array(z.string().min(1)).min(1),
+});
+export type ApkDownloadInfoResponse = z.infer<typeof ApkDownloadInfoResponseSchema>;
+
 // --- Guest ---
-
-export const GuestActivateRequestSchema = z.strictObject({
-  code: z.string().trim().min(6).max(32),
-  deviceName: z.string().trim().min(1).max(80).optional(),
-});
-export type GuestActivateRequest = z.infer<typeof GuestActivateRequestSchema>;
-
-export const GuestMeResponseSchema = z.object({
-  bookingId: UuidSchema,
-  roomNumber: z.string().min(1),
-  guestName: z.string().min(1),
-  checkInAt: IsoDateTimeSchema,
-  checkOutAt: IsoDateTimeSchema,
-  status: BookingStatusSchema,
-  wifiToken: z.string().length(8),
-});
-export type GuestMeResponse = z.infer<typeof GuestMeResponseSchema>;
-
-export const GuestActivateResponseSchema = z.object({
-  token: z.string().min(16),
-  guest: GuestMeResponseSchema,
-});
-export type GuestActivateResponse = z.infer<typeof GuestActivateResponseSchema>;

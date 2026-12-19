@@ -17,4 +17,13 @@ describe('GET /api/health', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: 'ok', service: 'server' });
   });
+
+  it('does not expose FakeRouter controls without a test router', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/__test/router/state',
+    });
+
+    expect(response.statusCode).toBe(404);
+  });
 });

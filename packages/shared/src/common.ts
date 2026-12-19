@@ -4,6 +4,7 @@ export const APP_NAME = 'LodgeLink';
 
 export const UuidSchema = z.uuid();
 export const IsoDateTimeSchema = z.iso.datetime();
+export const IsoDateTimeWithOffsetSchema = z.iso.datetime({ offset: true });
 
 export const IdParamSchema = z.strictObject({
   id: UuidSchema,
@@ -24,10 +25,11 @@ export const PaginationMetaSchema = z.object({
 });
 export type PaginationMeta = z.infer<typeof PaginationMetaSchema>;
 
-export const StaffRoleSchema = z.enum(['admin', 'receptionist']);
+export const StaffRoleSchema = z.enum(['admin', 'manager', 'receptionist']);
 export type StaffRole = z.infer<typeof StaffRoleSchema>;
 
 export const BookingStatusSchema = z.enum([
+  'scheduled',
   'provisioning',
   'active',
   'revoking',
@@ -60,16 +62,31 @@ export const CallEndReasonSchema = z.enum([
 export type CallEndReason = z.infer<typeof CallEndReasonSchema>;
 
 export const RevocationStepSchema = z.enum([
-  'block_sessions',
+  'block_guest',
+  'end_calls',
   'disable_user',
-  'remove_active',
-  'remove_cookies',
+  'drop_sessions',
+  'drop_cookies',
+  'drop_hosts',
   'remove_user',
-  'verify',
+  'remove_scheduler',
+  'verify_clean',
 ]);
 export type RevocationStep = z.infer<typeof RevocationStepSchema>;
 
-export const RevocationJobStatusSchema = z.enum(['pending', 'running', 'succeeded', 'failed']);
+export const RevocationJobStepSchema = z.strictObject({
+  step: RevocationStepSchema,
+  completedAt: IsoDateTimeSchema,
+});
+export type RevocationJobStep = z.infer<typeof RevocationJobStepSchema>;
+
+export const RevocationJobStatusSchema = z.enum([
+  'queued',
+  'running',
+  'verifying',
+  'done',
+  'failed_retrying',
+]);
 export type RevocationJobStatus = z.infer<typeof RevocationJobStatusSchema>;
 
 export const RouterHealthStatusSchema = z.enum(['online', 'offline', 'degraded']);
@@ -84,16 +101,32 @@ export type AuditResult = z.infer<typeof AuditResultSchema>;
 export const ApiErrorCodeSchema = z.enum([
   'VALIDATION_ERROR',
   'UNAUTHORIZED',
+  'UNAUTHENTICATED',
   'FORBIDDEN',
+  'CSRF_REJECTED',
   'NOT_FOUND',
   'CONFLICT',
+  'INVALID_CREDENTIALS',
+  'LOCKED',
+  'TOTP_REQUIRED',
+  'WEAK_PASSWORD',
   'ROOM_OCCUPIED',
+  'ROOM_NOT_AVAILABLE',
   'RATE_LIMITED',
+  'INVALID_PHONE',
+  'INVALID_WINDOW',
   'INVALID_CODE',
+  'NOT_YET_CHECKED_IN',
+  'STAY_ENDED',
+  'CODE_ALREADY_USED',
+  'TOO_MANY',
   'CODE_EXPIRED',
   'CODE_USED',
   'ACCOUNT_LOCKED',
+  'NOT_SCHEDULED',
+  'STAY_NOT_ACTIVE',
   'ROUTER_UNAVAILABLE',
+  'SERVICE_UNAVAILABLE',
   'CALL_BUSY',
   'INTERNAL_ERROR',
 ]);

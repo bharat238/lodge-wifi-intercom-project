@@ -1,1 +1,100 @@
 @import 'tailwindcss';
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f9f8f6;
+  --surface: #ffffff;
+  --surface-variant: #f1efea;
+  --border: #e5e1d8;
+  --ink: #141413;
+  --muted: #6e6a63;
+  --primary: #141413;
+  --on-primary: #ffffff;
+  --primary-container: #eae7e0;
+  --accent: #8c7355;
+  --success: #2e6f40;
+  --success-bg: #ebf5ee;
+  --warning: #a16207;
+  --warning-bg: #fef9c3;
+  --danger: #b91c1c;
+  --danger-bg: #fee2e2;
+}
+
+.dark {
+  --bg: #0e0f11;
+  --surface: #17191c;
+  --surface-variant: #202328;
+  --border: #2a2d34;
+  --ink: #f4f2ee;
+  --muted: #8e929b;
+  --primary: #f4f2ee;
+  --on-primary: #0e0f11;
+  --primary-container: #24272d;
+  --accent: #c8a97e;
+  --success: #7ca982;
+  --success-bg: #162219;
+  --warning: #d4a373;
+  --warning-bg: #261e14;
+  --danger: #d47575;
+  --danger-bg: #281617;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family:
+      'Source Sans 3',
+      system-ui,
+      -apple-system,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.font-mono-tabular {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  #print-slip-root,
+  #print-slip-root * {
+    visibility: visible !important;
+  }
+
+  #print-slip-root {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: 148mm !important;
+    margin: 0 auto !important;
+    padding: 16mm !important;
+    background: #ffffff !important;
+    color: #141413 !important;
+    border: none !important;
+  }
+}
