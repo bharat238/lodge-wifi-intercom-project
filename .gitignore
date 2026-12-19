@@ -15,3 +15,6 @@ coverage/
 *.dump.gpg
 android/local.properties
 .DS_Store
+# Local dev state: Caddy CA/cert material and uploaded APK releases.
+.caddy-data/
+.apk-storage/
