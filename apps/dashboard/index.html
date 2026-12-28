@@ -3,9 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LodgeLink Dashboard</title>
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('lodgelink-theme');
+          var theme =
+            saved === 'light' || saved === 'dark'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          var fallback =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+          document.documentElement.setAttribute('data-theme', fallback);
+        }
+      })();
+    </script>
+    <title>LodgeLink</title>
+    <meta
+      name="description"
+      content="Reception web dashboard for managing guest stays, WiFi access codes, service requests, and voice intercom calls."
+    />
+    <meta property="og:title" content="LodgeLink Reception" />
+    <meta
+      property="og:description"
+      content="Reception web dashboard for managing guest stays, WiFi access codes, service requests, and voice intercom calls."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
-  <body>
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

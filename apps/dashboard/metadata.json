@@ -1,0 +1,6 @@
+{
+  "name": "LodgeLink Reception",
+  "description": "Reception web dashboard for managing guest stays, WiFi access codes, service requests, and voice intercom calls.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

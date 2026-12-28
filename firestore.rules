@@ -1,0 +1,167 @@
+rules_version = '2';
+
+// LodgeLink Firestore rules, contract v1.
+// NOT YET RUN against the emulator. Test every case in the Rules Playground (see guide, section 6) before the demo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function staffPath() {
+      return /databases/$(database)/documents/staff/$(request.auth.uid);
+    }
+
+    function isStaff() {
+      return signedIn()
+        && exists(staffPath())
+        && get(staffPath()).data.active == true;
+    }
+
+    function isManager() {
+      return isStaff() && get(staffPath()).data.role in ['manager', 'admin'];
+    }
+
+    function stayData(stayId) {
+      return get(/databases/$(database)/documents/stays/$(stayId)).data;
+    }
+
+    // True only between check-in and check-out, by SERVER time (request.time), and not cancelled.
+    function inWindow(stayId) {
+      return stayData(stayId).checkInAt <= request.time
+        && request.time < stayData(stayId).checkOutAt
+        && stayData(stayId).get('status', 'active') != 'cancelled';
+    }
+
+    function guestPath() {
+      return /databases/$(database)/documents/guests/$(request.auth.uid);
+    }
+
+    function hasClaim() {
+      return signedIn() && exists(guestPath());
+    }
+
+    function guestStayId() {
+      return get(guestPath()).data.stayId;
+    }
+
+    // ---------- staff: created by hand in the console, never from a client ----------
+    match /staff/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // ---------- hotel name ----------
+    match /lodge/{doc} {
+      allow read: if signedIn();
+      allow write: if isManager();
+    }
+
+    // ---------- WiFi networks (router or hotspot credentials) ----------
+    // Guests can read them ONLY inside their stay window.
+    match /networks/{id} {
+      allow read: if isStaff() || (hasClaim() && inWindow(guestStayId()));
+      allow write: if isManager();
+    }
+
+    // ---------- stays (id = 10 character access code) ----------
+    match /stays/{stayId} {
+      allow read: if isStaff();
+      allow get: if hasClaim() && guestStayId() == stayId;
+
+      allow create: if isStaff()
+        && stayId.matches('[A-Z2-9]{10}')
+        && request.resource.data.keys().hasOnly(
+             ['guestName', 'guestPhone', 'roomNumber', 'checkInAt', 'checkOutAt', 'createdBy', 'createdAt', 'status'])
+        && request.resource.data.guestName is string
+        && request.resource.data.guestPhone is string
+        && request.resource.data.roomNumber is string
+        && request.resource.data.checkInAt is timestamp
+        && request.resource.data.checkOutAt is timestamp
+        && request.resource.data.checkOutAt > request.resource.data.checkInAt
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isStaff()
+        && request.resource.data.keys().hasOnly(
+             ['guestName', 'guestPhone', 'roomNumber', 'checkInAt', 'checkOutAt', 'createdBy', 'createdAt', 'status'])
+        && request.resource.data.checkOutAt > request.resource.data.checkInAt;
+
+      allow delete: if false;
+    }
+
+    // ---------- guests: a guest proves phone number + code once, then holds a claim ----------
+    match /guests/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['stayId', 'phone', 'claimedAt'])
+        && request.resource.data.stayId is string
+        && request.resource.data.stayId.matches('[A-Z2-9]{10}')
+        && request.resource.data.claimedAt == request.time
+        && exists(/databases/$(database)/documents/stays/$(request.resource.data.stayId))
+        && stayData(request.resource.data.stayId).guestPhone == request.resource.data.phone
+        && request.time < stayData(request.resource.data.stayId).checkOutAt
+        && stayData(request.resource.data.stayId).get('status', 'active') != 'cancelled';
+      allow update, delete, list: if false;
+    }
+
+    // ---------- guest requests (water bottle, cleaning, ...) ----------
+    match /requests/{id} {
+      allow read: if isStaff()
+        || (hasClaim() && resource.data.stayId == guestStayId());
+
+      allow create: if hasClaim()
+        && request.resource.data.stayId == guestStayId()
+        && inWindow(guestStayId())
+        && request.resource.data.keys().hasOnly(['stayId', 'roomNumber', 'type', 'note', 'status', 'createdAt'])
+        && request.resource.data.roomNumber == stayData(guestStayId()).roomNumber
+        && request.resource.data.type in ['water_bottle', 'towels', 'cleaning', 'other']
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 100));
+
+      // staff marks done
+      allow update: if isStaff();
+      allow delete: if false;
+    }
+
+    // ---------- intercom calls (WebRTC signalling) ----------
+    match /calls/{id} {
+      allow read: if isStaff()
+        || (hasClaim() && resource.data.stayId == guestStayId());
+
+      allow create:
+        if (isStaff()
+              && request.resource.data.direction == 'reception_to_guest'
+              && inWindow(request.resource.data.stayId))
+        || (hasClaim()
+              && request.resource.data.direction == 'guest_to_reception'
+              && request.resource.data.stayId == guestStayId()
+              && inWindow(guestStayId()));
+
+      allow update: if isStaff()
+        || (hasClaim()
+              && resource.data.stayId == guestStayId()
+              && inWindow(resource.data.stayId));
+
+      allow delete: if false;
+
+      match /{side}/{cid} {
+        allow read, create: if (side == 'callerCandidates' || side == 'calleeCandidates')
+          && (isStaff()
+              || (hasClaim()
+                  && get(/databases/$(database)/documents/calls/$(id)).data.stayId == guestStayId()
+                  && inWindow(guestStayId())));
+      }
+    }
+
+    // ---------- everything else ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+

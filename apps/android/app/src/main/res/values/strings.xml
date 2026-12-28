@@ -1,26 +1,164 @@
 <resources>
     <string name="app_name">LodgeLink</string>
-    <string name="cd_back">Back</string>
-    <string name="cd_qr_code">QR code</string>
-    <string name="cd_wifi">WiFi</string>
-    <string name="cd_wifi_off">Offline</string>
-    <string name="cd_copy">Copy WiFi token</string>
-    <string name="cd_copied">Copied</string>
-    <string name="cd_phone">Call reception</string>
-    <string name="cd_mic">Microphone</string>
-    <string name="cd_speaker">Speaker</string>
+
+    <!-- Not configured screen -->
+    <string name="not_configured_title">Firebase is not configured</string>
+    <string name="not_configured_body">Replace app/google-services.json with the configuration file from your Firebase project, then rebuild the app. Enable Anonymous Authentication and Cloud Firestore in the Firebase console.</string>
+    <string name="not_configured_detail">Detected placeholder project ID: %1$s</string>
+
+    <!-- Common -->
+    <string name="loading">Loading…</string>
+    <string name="offline_banner">No internet connection</string>
+    <string name="clock_not_verified">Clock not verified</string>
+    <string name="retry">Retry</string>
+    <string name="cancel">Cancel</string>
+    <string name="allow">Allow</string>
+    <string name="not_now">Not now</string>
+    <string name="send">Send</string>
+    <string name="default_hotel_name">Lodge Reception</string>
+    <string name="room_label_format">Room %1$s</string>
+    <string name="room_unassigned">Room pending</string>
+
+    <!-- Activate screen -->
+    <string name="activate_title">Welcome</string>
+    <string name="activate_subtitle">Enter the phone number and access code sent by reception.</string>
+    <string name="activate_phone_label">Phone number</string>
+    <string name="activate_phone_hint">10-digit mobile number</string>
+    <string name="activate_code_label">Access code</string>
+    <string name="activate_code_hint">ABCDE-FGHJK</string>
+    <string name="activate_code_helper">From your reception message. Dashes and letter case do not matter.</string>
+    <string name="activate_button">Activate</string>
+    <string name="activate_checking">Checking…</string>
+    <string name="activate_error_phone_invalid">Enter a valid 10-digit phone number.</string>
+    <string name="activate_error_code_invalid">Enter the 10-character access code from reception.</string>
+    <string name="activate_error_denied">The phone number or access code is not correct, or the stay has ended.</string>
+    <string name="activate_error_offline">No internet. Connect to the internet and try again.</string>
+    <string name="activate_error_generic">Could not activate your stay. Please try again.</string>
+    <string name="activate_rate_limited">Too many attempts. Please wait %1$d seconds before trying again.</string>
+    <string name="activate_auth_failed">Could not start a guest session. Please check your internet connection and retry.</string>
+    <string name="activate_cd_brand_mark">LodgeLink emblem</string>
+
+    <!-- Waiting screen -->
+    <string name="waiting_title">Stay not started yet</string>
+    <string name="waiting_message">Your stay starts on %1$s. Everything will turn on automatically.</string>
+    <string name="waiting_starts_in">Starts in %1$s</string>
+    <string name="waiting_note">Keep this app installed. WiFi, requests, and reception calls unlock at check-in.</string>
+
+    <!-- Thank you screen -->
+    <string name="thank_you_exact">Thank you for visiting. To use this app again, please visit us again.</string>
+
+    <!-- Home header -->
+    <string name="home_stay_ends">Stay ends %1$s</string>
+    <string name="home_time_left">%1$s remaining</string>
+    <string name="home_guest_greeting">Hello, %1$s</string>
+
+    <!-- WiFi section -->
+    <string name="wifi_section_title">WiFi</string>
+    <string name="wifi_note">WiFi works only during your stay.</string>
+    <string name="wifi_status_loading">Checking lodge WiFi networks…</string>
+    <string name="wifi_status_connected_ssid">WiFi: Connected to %1$s</string>
+    <string name="wifi_status_connected_generic">WiFi connected</string>
+    <string name="wifi_status_connecting">Connecting…</string>
+    <string name="wifi_status_not_connected">Not connected</string>
+    <string name="wifi_status_allow_android">Allow WiFi in Android</string>
+    <string name="wifi_status_empty">No active lodge WiFi networks are available right now.</string>
+    <string name="wifi_status_offline">Connect to the internet once to load lodge WiFi.</string>
+    <string name="wifi_pre_permission_title">Connect to lodge WiFi</string>
+    <string name="wifi_pre_permission_body">Allow LodgeLink to connect to the lodge WiFi. Android will ask you once.</string>
+    <string name="wifi_allow_button">Allow WiFi</string>
+    <string name="wifi_connect_card_title">Connect to WiFi</string>
+    <string name="wifi_connect_now">Connect now</string>
+    <string name="wifi_result_success">WiFi saved. Android will join automatically when in range.</string>
+    <string name="wifi_result_duplicate">Lodge WiFi is already added on this phone.</string>
+    <string name="wifi_result_exceeded">This phone reached its limit for saved app WiFi networks.</string>
+    <string name="wifi_result_disallowed">WiFi suggestion permission was denied in Android settings.</string>
+    <string name="wifi_result_removed">You previously removed this lodge WiFi. Tap Connect now to join manually.</string>
+    <string name="wifi_result_internal_error">Android could not add the lodge WiFi network right now.</string>
+    <string name="wifi_result_specifier_connected">Connected to the lodge WiFi network.</string>
+    <string name="wifi_result_specifier_failed">Could not connect directly. Check that WiFi is turned on and try again.</string>
+    <string name="wifi_location_rationale_title">Show WiFi network name</string>
+    <string name="wifi_location_rationale_body">Location permission lets LodgeLink read the WiFi name and confirm connection. Your location is not tracked or stored.</string>
+    <string name="wifi_show_ssid_button">Show network name</string>
+
+    <!-- Requests section -->
+    <string name="requests_section_title">Requests</string>
+    <string name="requests_water">Water</string>
+    <string name="requests_water_bottle">Water bottle</string>
+    <string name="requests_towels">Towels</string>
+    <string name="requests_cleaning">Cleaning</string>
+    <string name="requests_other">Other</string>
+    <string name="requests_your_requests">Your requests</string>
+    <string name="requests_empty">No requests sent yet.</string>
+    <string name="requests_status_sent">Sent</string>
+    <string name="requests_status_done">Done</string>
+    <string name="requests_cooldown_seconds">Wait %1$ds</string>
+    <string name="requests_other_dialog_title">Other request</string>
+    <string name="requests_other_dialog_label">Short note</string>
+    <string name="requests_other_dialog_hint">What do you need?</string>
+    <string name="requests_other_counter">%1$d / 100</string>
+    <string name="requests_error_offline">No internet. Request not sent.</string>
+    <string name="requests_error_generic">Could not send request. Please try again.</string>
+    <string name="requests_error_contact_reception">Request not sent. Please contact reception.</string>
+    <string name="requests_sent_confirmation">Request sent</string>
+
+    <!-- Call reception section -->
+    <string name="call_section_title">Reception intercom</string>
+    <string name="call_section_subtitle">Voice call over the internet. No SIM minutes used.</string>
+    <string name="call_reception_button">Call reception</string>
+    <string name="call_status_ready">Ready to call</string>
+    <string name="call_status_offline">Internet required for calls</string>
+    <string name="call_status_busy">Call in progress</string>
+
+    <!-- Permission rationales -->
+    <string name="mic_rationale_title">Microphone access</string>
+    <string name="mic_rationale_body">LodgeLink needs microphone access to talk with hotel reception during an internet voice call.</string>
+    <string name="notif_rationale_title">Call notifications</string>
+    <string name="notif_rationale_body">Allow notifications so LodgeLink can alert you when reception calls and keep your stay active in the background.</string>
+
+    <!-- Incoming call screen -->
+    <string name="incoming_call_label">Incoming intercom call</string>
+    <string name="incoming_call_title">%1$s reception is calling</string>
+    <string name="incoming_call_answer">Answer</string>
+    <string name="incoming_call_decline">Decline</string>
+
+    <!-- In call screen -->
+    <string name="in_call_calling">Calling %1$s reception…</string>
+    <string name="in_call_connecting">Connecting audio…</string>
+    <string name="in_call_connected">%1$s reception</string>
+    <string name="in_call_mute">Mute</string>
+    <string name="in_call_unmute">Unmute</string>
+    <string name="in_call_speaker">Speaker</string>
+    <string name="in_call_earpiece">Earpiece</string>
+    <string name="in_call_end">End</string>
+    <string name="in_call_ended">Call ended</string>
+    <string name="in_call_missed">No answer from reception</string>
+    <string name="in_call_line_busy">Reception is on another call. Please wait, or call again after 5 minutes.</string>
+    <string name="in_call_busy_timeout">Reception is busy. Please call again after 5 minutes.</string>
+    <string name="in_call_declined">Call declined</string>
+    <string name="in_call_mic_busy">Microphone is busy or unavailable.</string>
+    <string name="in_call_error">Call connection failed. Please try again.</string>
+
+    <!-- Foreground service & notifications -->
+    <string name="notif_channel_stay_name">Active stay</string>
+    <string name="notif_channel_stay_desc">Keeps LodgeLink ready for reception calls and automatic check-out.</string>
+    <string name="notif_channel_call_name">Incoming reception calls</string>
+    <string name="notif_channel_call_desc">High-priority ring alerts when hotel reception calls you.</string>
+    <string name="notif_stay_title">LodgeLink</string>
+    <string name="notif_stay_text">LodgeLink is active for your stay</string>
+    <string name="notif_call_title">Incoming call</string>
+    <string name="notif_call_text">%1$s reception is calling</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_wifi_icon">WiFi status</string>
+    <string name="cd_phone_icon">Reception intercom</string>
+    <string name="cd_request_icon">Room request</string>
+    <string name="cd_mute_toggle">Toggle microphone mute</string>
+    <string name="cd_speaker_toggle">Toggle speakerphone</string>
     <string name="cd_end_call">End call</string>
-    <string name="cd_status_active">Stay status: Active</string>
-    <string name="cd_warning">Warning</string>
-    <string name="cd_close">Close</string>
-    <string name="cd_clear">Clear code</string>
-    <string name="cd_torch">Toggle flashlight</string>
-    <string name="cd_info">Lodge info</string>
-    <string name="cd_minimize_call">Minimize call</string>
-    <string name="cd_star">Rate stay star</string>
-    <string name="cd_callback">Request callback</string>
-    <string name="call_channel_name">Reception call</string>
-    <string name="call_channel_description">Shown while you are on a call with reception.</string>
-    <string name="call_notification_title">Reception call</string>
-    <string name="call_notification_text">You are on a call with reception.</string>
+    <string name="cd_answer_call">Answer incoming call</string>
+    <string name="cd_decline_call">Decline incoming call</string>
+    <string name="cd_clock_warning">Clock not verified</string>
+    <string name="cd_offline_icon">Offline</string>
+    <string name="cd_waiting_icon">Waiting for check-in</string>
+    <string name="cd_thank_you_icon">Stay ended</string>
 </resources>

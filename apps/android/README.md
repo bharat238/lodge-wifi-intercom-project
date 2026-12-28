@@ -1,40 +1,22 @@
-# LodgeLink guest app (Android)
+<div align="center">
+<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
+</div>
 
-Native Android guest app for LodgeLink. Guests activate their stay with the code on their
-key card or QR, see their room and WiFi token, send quick requests and call reception over
-WebRTC. It runs against the lodge server on the local network and works without internet.
+# Run and deploy your AI Studio app
 
-## Modules
+This contains everything you need to run your app locally.
 
-- `app/` — the application module (Kotlin + Jetpack Compose).
+View your app in AI Studio: https://ai.studio/apps/44856ad1-b9fd-4b3a-850a-065a6faddce2
 
-## Build
+## Run Locally
 
-Prerequisites: JDK 17+ and an Android SDK (compileSdk 36, minSdk 28).
+**Prerequisites:**  [Android Studio](https://developer.android.com/studio)
 
-Server base URL is read at build time from `LODGELINK_BASE_URL` and defaults to
-`https://lodge.lan`:
 
-    ./gradlew assembleDebug
-    LODGELINK_BASE_URL=https://lodge.lan ./gradlew assembleRelease
-
-Release builds need a signing key supplied purely through environment variables; no keystore
-or password is committed:
-
-    KEYSTORE_PATH  STORE_PASSWORD  KEY_ALIAS  KEY_PASSWORD
-
-Release is minified (R8) with resource shrinking, is not debuggable, and ships ABI splits for
-`arm64-v8a` and `armeabi-v7a`.
-
-## TLS
-
-The app is HTTPS-only (`cleartextTrafficPermitted="false"`) and trusts the Android system CAs
-plus the lodge's internal CA shipped at `app/src/main/res/raw/lodge_ca.pem`. See
-`app/README-lodge-ca.md` for how to install the real CA. Never commit a private key.
-
-## Tests
-
-Unit tests run on the JVM and load the shared guest contract fixtures from
-`packages/shared/fixtures/guest`:
-
-    ./gradlew testDebugUnitTest
+1. Open Android Studio
+2. Select **Open** and choose the directory containing this project
+3. Allow Android Studio to fix any incompatibilities as it imports the project.
+4. Create a file named `.env` in the project directory and set `GEMINI_API_KEY` in that file to your Gemini API key (see `.env.example` for an example)
+5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
+6. Run the app on an emulator or physical device
+7. If you have already published your app in AI Studio, please [request upload key reset](https://support.google.com/googleplay/android-developer/answer/9842756#zippy=%2Crequest-an-upload-key-reset) in Google Play Console.

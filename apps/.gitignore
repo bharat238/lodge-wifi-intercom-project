@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+local.properties
+google-services.json
+*.jks
+*.keystore
+*.apk
+*.zip
+node_modules/
+dist/
+build/
+.gradle/
